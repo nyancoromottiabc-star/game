@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ポケモンフレンダ風 バトル＆ゲット！</title>
+<style>
+  :root {
+    --bg-dark: #0f172a;
+    --panel-bg: #1e293b;
+    --accent-gold: #facc15;
+    --accent-cyan: #38bdf8;
+    --text-main: #f8fafc;
+    --focus-glow: 0 0 0 6px #facc15, 0 0 25px rgba(250, 204, 21, 0.85);
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: rgba(250, 204, 21, 0.35);
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: #020617;
+    color: var(--text-main);
+    font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Meiryo", sans-serif;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  #err-banner {
+    display: none;
+    width: 100%;
+    background: #991b1b;
+    color: #fef08a;
+    font-size: 13px;
+    padding: 6px 10px;
+    z-index: 9999;
+    word-break: break-all;
+  }
+
+  #tv-screen {
+    width: 100vw;
+    height: 100vh;
+    max-width: 177.78vh;
+    max-height: 56.25vw;
+    min-height: 520px;
+    background: radial-gradient(circle at top, #1e3a8a 0%, #0f172a 75%);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 2vh 2.5vw;
+    border: 4px solid #334155;
+    box-shadow: 0 0 50px rgba(0,0,0,0.9);
+  }
+
+  .screen {
+    display: none;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.2vh;
+  }
+
+  .screen.active {
+    display: flex;
+  }
+
+  .focusable {
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    border: 4px solid rgba(255,255,255,0.2);
+  }
+
+  .focusable.focused,
+  .focusable:active {
+    transform: scale(1.05);
+    box-shadow: var(--focus-glow);
+    border-color: #fef08a;
+    z-index: 10;
+  }
+
+  .focusable.disabled {
+    opacity: 0.45;
+    filter: grayscale(0.7);
+  }
+
+  .header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1vw;
+    flex-wrap: wrap;
+    background: rgba(15, 23, 42, 0.75);
+    padding: 1vh 1.8vw;
+    border-radius: 16px;
+    border: 2px solid #38bdf8;
+  }
+
+  .header-title {
+    font-size: clamp(16px, 3vh, 34px);
+    font-weight: 900;
+    color: var(--accent-gold);
+    text-shadow: 2px 2px 0 #000;
+  }
+
+  .header-hint {
+    font-size: clamp(12px, 1.9vh, 21px);
+    color: #cbd5e1;
+    background: #334155;
+    padding: 0.5vh 1.2vw;
+    border-radius: 999px;
+  }
+
+  #screen-title {
+    align-items: center;
+    justify-content: center;
+    gap: 3.5vh;
+    text-align: center;
+  }
+
+  .logo-box {
+    background: linear-gradient(135deg, #ef4444 0%, #f59e0b 50%, #3b82f6 100%);
+    padding: 2.5vh 4.5vw;
+    border-radius: 28px;
+    border: 6px solid #fff;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+  }
+
+  .logo-sub {
+    font-size: clamp(16px, 2.6vh, 28px);
+    font-weight: bold;
+    letter-spacing: 0.15em;
+    color: #fef08a;
+  }
+
+  .logo-main {
+    font-size: clamp(28px, 5.8vh, 64px);
+    font-weight: 900;
+    text-shadow: 4px 4px 0 #0f172a;
+    margin-top: 0.5vh;
+  }
+
+  .menu-buttons {
+    display: flex;
+    gap: 3vw;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .big-btn {
+    background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+    color: white;
+    font-size: clamp(17px, 3.2vh, 36px);
+    font-weight: 900;
+    padding: 2vh 3.2vw;
+    border-radius: 22px;
+    min-width: 22vw;
+    text-align: center;
+    text-shadow: 2px 2px 0 rgba(0,0,0,0.5);
+  }
+
+  .big-btn.green {
+    background: linear-gradient(180deg, #10b981, #047857);
+  }
+
+  .pick-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1vw;
+    margin: auto 0;
+    width: 100%;
+  }
+
+  .pick-card {
+    background: #1e293b;
+    border-radius: 18px;
+    padding: 1.2vh 0.4vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    min-width: 0;
+    clip-path: polygon(12% 0%, 88% 0%, 100% 10%, 100% 90%, 88% 100%, 12% 100%, 0% 90%, 0% 10%);
+    box-shadow: inset 0 0 20px rgba(255,255,255,0.2);
+  }
+
+  .pick-card.star-5 {
+    background: linear-gradient(135deg, #7f1d1d, #dc2626, #f59e0b);
+  }
+  .pick-card.star-4 {
+    background: linear-gradient(135deg, #713f12, #ca8a04, #fef08a);
+    color: #0f172a;
+  }
+  .pick-card.star-3 {
+    background: linear-gradient(135deg, #1e3a8a, #2563eb, #38bdf8);
+  }
+
+  .pick-card.locked {
+    filter: grayscale(1) brightness(0.45);
+  }
+
+  .pick-star {
+    font-size: clamp(12px, 2.2vh, 25px);
+    font-weight: 900;
+    color: #fef08a;
+    text-shadow: 1px 1px 2px #000;
+    align-self: flex-start;
+    margin-left: 0.5vw;
+    white-space: nowrap;
+  }
+
+  .pick-art {
+    width: clamp(44px, 9.5vw, 140px);
+    height: clamp(44px, 9.5vw, 140px);
+    max-height: 15vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0.4vh 0;
+  }
+
+  .pick-name {
+    font-size: clamp(10px, 2.1vh, 24px);
+    font-weight: 900;
+    background: rgba(15, 23, 42, 0.88);
+    color: #fff;
+    width: 96%;
+    text-align: center;
+    padding: 0.4vh 0.2vw;
+    border-radius: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pick-type {
+    font-size: clamp(9px, 1.65vh, 18px);
+    margin-top: 0.5vh;
+    font-weight: bold;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    padding: 0.2vh 0.6vw;
+    border-radius: 999px;
+    white-space: nowrap;
+    max-width: 96%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .selected-badge {
+    position: absolute;
+    top: 0.6vh;
+    right: 0.4vw;
+    background: #22c55e;
+    color: #000;
+    font-weight: 900;
+    font-size: clamp(9px, 1.5vh, 17px);
+    padding: 0.2vh 0.5vw;
+    border-radius: 8px;
+    border: 2px solid #fff;
+    white-space: nowrap;
+  }
+
+  .battle-arena {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1vh;
+  }
+
+  .enemy-zone {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.72);
+    padding: 1.4vh 2.2vw;
+    border-radius: 24px;
+    border: 3px solid #ef4444;
+  }
+
+  .status-box {
+    width: 58%;
+  }
+
+  .poke-title-row {
+    display: flex;
+    align-items: center;
+    gap: 1vw;
+    margin-bottom: 0.7vh;
+    flex-wrap: wrap;
+  }
+
+  .poke-name-big {
+    font-size: clamp(19px, 3.6vh, 38px);
+    font-weight: 900;
+  }
+
+  .type-badge {
+    font-size: clamp(11px, 1.85vh, 20px);
+    padding: 0.25vh 0.9vw;
+    border-radius: 999px;
+    font-weight: bold;
+    color: #fff;
+    white-space: nowrap;
+  }
+
+  .hp-bar-outer {
+    width: 100%;
+    height: 2.6vh;
+    min-height: 16px;
+    background: #334155;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 3px solid #fff;
+  }
+
+  .hp-bar-outer.small {
+    height: 1.8vh;
+    min-height: 12px;
+    border-width: 2px;
+  }
+
+  .hp-bar-inner {
+    height: 100%;
+    background: linear-gradient(90deg, #22c55e, #84cc16);
+    width: 100%;
+    transition: width 0.4s ease, background 0.3s ease;
+  }
+
+  .hp-text {
+    font-size: clamp(13px, 2vh, 22px);
+    font-weight: bold;
+    margin-top: 0.4vh;
+    text-align: right;
+  }
+
+  .hp-text.small {
+    font-size: clamp(11px, 1.7vh, 18px);
+    margin-top: 0.2vh;
+  }
+
+  .enemy-sprite {
+    width: 17vh;
+    height: 17vh;
+    min-width: 78px;
+    min-height: 78px;
+    transition: transform 0.2s;
+  }
+
+  .shake {
+    animation: shakeAnim 0.4s ease;
+  }
+
+  @keyframes shakeAnim {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-18px) rotate(-5deg); }
+    50% { transform: translateX(18px) rotate(5deg); }
+    75% { transform: translateX(-10px); }
+  }
+
+  .allies-zone {
+    display: flex;
+    justify-content: space-around;
+    gap: 1.5vw;
+  }
+
+  .ally-card {
+    flex: 1;
+    background: rgba(30, 41, 59, 0.9);
+    border: 2px solid #475569;
+    border-radius: 18px;
+    padding: 1vh 1.4vw;
+    display: flex;
+    align-items: center;
+    gap: 1vw;
+    transition: opacity 0.3s ease, border-color 0.3s ease;
+  }
+
+  .ally-card.fainted {
+    opacity: 0.45;
+    border-color: #ef4444;
+  }
+
+  .ally-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ally-sprite {
+    width: 9.5vh;
+    height: 9.5vh;
+    min-width: 48px;
+    min-height: 48px;
+    flex-shrink: 0;
+  }
+
+  .control-panel {
+    background: #0f172a;
+    border: 4px solid #38bdf8;
+    border-radius: 20px;
+    padding: 1.6vh 2vw;
+    min-height: 19vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .message-text {
+    font-size: clamp(15px, 2.6vh, 30px);
+    font-weight: bold;
+    color: #fef08a;
+    line-height: 1.4;
+  }
+
+  .action-row {
+    display: flex;
+    gap: 1.2vw;
+    margin-top: 1vh;
+    flex-wrap: wrap;
+  }
+
+  .cmd-btn {
+    flex: 1;
+    min-width: 130px;
+    background: #2563eb;
+    color: white;
+    font-size: clamp(14px, 2.4vh, 28px);
+    font-weight: 900;
+    padding: 1.4vh 1vw;
+    border-radius: 16px;
+    text-align: center;
+  }
+
+  .cmd-btn.ball-btn {
+    background: #dc2626;
+  }
+
+  .timing-container {
+    width: 100%;
+    height: 5.5vh;
+    min-height: 36px;
+    background: #1e293b;
+    border-radius: 999px;
+    border: 3px solid #fff;
+    position: relative;
+    overflow: hidden;
+    margin-top: 1vh;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .timing-sweetspot {
+    position: absolute;
+    left: 40%;
+    width: 20%;
+    height: 100%;
+    background: linear-gradient(90deg, #f59e0b, #ef4444, #f59e0b);
+  }
+
+  .timing-cursor {
+    position: absolute;
+    top: 0;
+    left: 0%;
+    width: 3%;
+    height: 100%;
+    background: #ffffff;
+    box-shadow: 0 0 15px #fff;
+  }
+
+  #screen-get {
+    align-items: center;
+    justify-content: space-around;
+    text-align: center;
+  }
+
+  .ball-throw-stage {
+    font-size: clamp(48px, 12vh, 120px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: transform 0.3s;
+  }
+
+  .wobble {
+    animation: wobbleAnim 0.6s ease-in-out infinite;
+  }
+
+  @keyframes wobbleAnim {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-20deg); }
+    75% { transform: rotate(20deg); }
+  }
+
+  .ball-choices {
+    display: flex;
+    gap: 1.5vw;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .ball-card {
+    background: #1e293b;
+    padding: 1.5vh 1.5vw;
+    border-radius: 20px;
+    min-width: 130px;
+    flex: 1;
+    max-width: 240px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div id="err-banner"></div>
+
+<div id="tv-screen">
+  <div id="screen-title" class="screen active">
+    <div class="logo-box">
+      <div class="logo-sub">タッグバトル＆ゲット！</div>
+      <div class="logo-main">ポケモンフレンダ ミニ</div>
+    </div>
+    <div class="menu-buttons">
+      <div class="big-btn focusable focused" data-action="goto-select">バトルに しゅっぱつ！</div>
+      <div class="big-btn green focusable" data-action="goto-box">ピックを みる</div>
+    </div>
+    <div class="header-hint">タップ でも リモコンの【◀ ▶＋けってい】でも あそべるよ！</div>
+  </div>
+
+  <div id="screen-select" class="screen">
+    <div class="header-bar">
+      <div class="header-title">いっしょに たたかう 2たいを えらぼう！</div>
+      <div class="header-hint" id="select-count">えらんだかず：0 / 2</div>
+    </div>
+    <div class="pick-grid" id="select-grid"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:2vw;">
+      <div class="cmd-btn focusable" style="max-width:24vw; background:#475569;" data-action="back-title">もどる</div>
+      <div class="big-btn focusable" id="btn-start-battle" data-action="start-battle">バトル かいし！</div>
+    </div>
+  </div>
+
+  <div id="screen-battle" class="screen">
+    <div class="battle-arena">
+      <div class="enemy-zone">
+        <div class="status-box">
+          <div class="poke-title-row">
+            <span class="pick-star" id="enemy-star" style="font-size:clamp(16px, 3vh, 32px);">★5</span>
+            <span class="poke-name-big" id="enemy-name">レックウザ</span>
+            <span class="type-badge" id="enemy-type">ドラゴン</span>
+          </div>
+          <div class="hp-bar-outer">
+            <div class="hp-bar-inner" id="enemy-hp-bar"></div>
+          </div>
+          <div class="hp-text" id="enemy-hp-text">HP 300 / 300</div>
+        </div>
+        <div class="enemy-sprite" id="enemy-sprite"></div>
+      </div>
+
+      <div class="allies-zone" id="allies-zone"></div>
+    </div>
+
+    <div class="control-panel">
+      <div class="message-text" id="battle-msg">やせいの ポケモンが とびだしてきた！</div>
+      <div id="battle-controls"></div>
+    </div>
+  </div>
+
+  <div id="screen-get" class="screen">
+    <div class="header-bar" style="width:100%;">
+      <div class="header-title">ゲットタイム！ ボールを なげよう！</div>
+      <div class="header-hint" id="get-rate-hint">弱らせたから ゲットしやすいぞ！</div>
+    </div>
+    <div class="ball-throw-stage" id="ball-stage">🔴</div>
+    <div class="message-text" id="get-msg">どの ボールを なげる？</div>
+    <div class="ball-choices" id="ball-choices"></div>
+  </div>
+
+  <div id="screen-box" class="screen">
+    <div class="header-bar">
+      <div class="header-title">あつめた フレンダピック</div>
+      <div class="header-hint" id="box-count">ゲットした かず：0 / 5</div>
+    </div>
+    <div class="pick-grid" id="box-grid"></div>
+    <div style="display:flex; justify-content:center;">
+      <div class="cmd-btn focusable" style="max-width:32vw; background:#475569;" data-action="back-title">タイトルへ もどる</div>
+    </div>
+  </div>
+</div>
+
+<script>
+function showError(msg) {
+  const b = document.getElementById("err-banner");
+  if (b) {
+    b.style.display = "block";
+    b.textContent = "ERR: " + msg;
+  }
+}
+
+window.addEventListener("error", (ev) => {
+  showError((ev.message || "unknown") + " @" + (ev.lineno || 0));
+});
+
+window.addEventListener("unhandledrejection", (ev) => {
+  showError("Promise: " + (ev.reason ? String(ev.reason) : "unknown"));
+});
+
+const POKEMON_DB = [
+  {
+    id: "pikachu",
+    name: "ピカチュウ",
+    type: "でんき",
+    typeColor: "#eab308",
+    star: 4,
+    maxHp: 160,
+    allyMaxHp: 120,
+    atk: 65,
+    enemyAtk: 26,
+    moveName: "10まんボルト",
+    enemyMove: "かみなり",
+    imageUrl: "",
+    svg: `<svg viewBox="0 0 120 120">
+      <polygon points="20,10 42,45 28,52" fill="#facc15" stroke="#000" stroke-width="3"/>
+      <polygon points="20,10 29,24 23,28" fill="#000"/>
+      <polygon points="100,10 78,45 92,52" fill="#facc15" stroke="#000" stroke-width="3"/>
+      <polygon points="100,10 91,24 97,28" fill="#000"/>
+      <circle cx="60" cy="68" r="38" fill="#facc15" stroke="#000" stroke-width="3"/>
+      <circle cx="45" cy="58" r="6" fill="#000"/><circle cx="47" cy="56" r="2" fill="#fff"/>
+      <circle cx="75" cy="58" r="6" fill="#000"/><circle cx="77" cy="56" r="2" fill="#fff"/>
+      <circle cx="34" cy="72" r="8" fill="#ef4444"/>
+      <circle cx="86" cy="72" r="8" fill="#ef4444"/>
+      <path d="M52,74 Q60,82 68,74" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id: "charizard",
+    name: "リザードン",
+    type: "ほのお",
+    typeColor: "#ef4444",
+    star: 5,
+    maxHp: 240,
+    allyMaxHp: 150,
+    atk: 90,
+    enemyAtk: 36,
+    moveName: "かえんほうしゃ",
+    enemyMove: "だいもんじ",
+    imageUrl: "",
+    svg: `<svg viewBox="0 0 120 120">
+      <polygon points="15,25 45,45 25,75" fill="#0d9488" stroke="#000" stroke-width="3"/>
+      <polygon points="105,25 75,45 95,75" fill="#0d9488" stroke="#000" stroke-width="3"/>
+      <ellipse cx="60" cy="72" rx="34" ry="38" fill="#f97316" stroke="#000" stroke-width="3"/>
+      <ellipse cx="60" cy="78" rx="22" ry="26" fill="#fde047"/>
+      <circle cx="60" cy="36" r="20" fill="#f97316" stroke="#000" stroke-width="3"/>
+      <polygon points="48,20 44,6 54,18" fill="#f97316" stroke="#000" stroke-width="2"/>
+      <polygon points="72,20 76,6 66,18" fill="#f97316" stroke="#000" stroke-width="2"/>
+      <circle cx="52" cy="34" r="4" fill="#fff"/><circle cx="53" cy="34" r="2" fill="#000"/>
+      <circle cx="68" cy="34" r="4" fill="#fff"/><circle cx="67" cy="34" r="2" fill="#000"/>
+      <path d="M92,95 Q110,80 104,62 Q95,75 88,88" fill="#ef4444" stroke="#facc15" stroke-width="2"/>
+    </svg>`
+  },
+  {
+    id: "wigglytuff",
+    name: "プクリン",
+    type: "フェアリー",
+    typeColor: "#ec4899",
+    star: 3,
+    maxHp: 190,
+    allyMaxHp: 140,
+    atk: 60,
+    enemyAtk: 24,
+    moveName: "マジカルシャイン",
+    enemyMove: "じゃれつく",
+    imageUrl: "",
+    svg: `<svg viewBox="0 0 120 120">
+      <ellipse cx="42" cy="26" rx="10" ry="24" transform="rotate(-15 42 26)" fill="#fbcfe8" stroke="#000" stroke-width="3"/>
+      <ellipse cx="78" cy="26" rx="10" ry="24" transform="rotate(15 78 26)" fill="#fbcfe8" stroke="#000" stroke-width="3"/>
+      <circle cx="60" cy="72" r="40" fill="#fbcfe8" stroke="#000" stroke-width="3"/>
+      <circle cx="44" cy="64" r="9" fill="#0284c7"/><circle cx="42" cy="61" r="3" fill="#fff"/>
+      <circle cx="76" cy="64" r="9" fill="#0284c7"/><circle cx="74" cy="61" r="3" fill="#fff"/>
+      <path d="M54,44 Q60,36 66,44 Q60,50 56,45" fill="none" stroke="#000" stroke-width="2.5"/>
+      <ellipse cx="60" cy="78" rx="7" ry="5" fill="#f472b6"/>
+    </svg>`
+  },
+  {
+    id: "mew",
+    name: "ミュウ",
+    type: "エスパー",
+    typeColor: "#a855f7",
+    star: 5,
+    maxHp: 210,
+    allyMaxHp: 135,
+    atk: 85,
+    enemyAtk: 34,
+    moveName: "サイコキネシス",
+    enemyMove: "サイコウェーブ",
+    imageUrl: "",
+    svg: `<svg viewBox="0 0 120 120">
+      <path d="M75,85 Q115,95 105,50 Q95,20 112,15" fill="none" stroke="#f9a8d4" stroke-width="6" stroke-linecap="round"/>
+      <polygon points="36,34 32,14 48,28" fill="#f9a8d4" stroke="#000" stroke-width="3"/>
+      <polygon points="84,34 88,14 72,28" fill="#f9a8d4" stroke="#000" stroke-width="3"/>
+      <circle cx="60" cy="48" r="26" fill="#f9a8d4" stroke="#000" stroke-width="3"/>
+      <ellipse cx="60" cy="84" rx="20" ry="24" fill="#f9a8d4" stroke="#000" stroke-width="3"/>
+      <ellipse cx="49" cy="46" rx="6" ry="8" fill="#0284c7"/><circle cx="48" cy="43" r="2.5" fill="#fff"/>
+      <ellipse cx="71" cy="46" rx="6" ry="8" fill="#0284c7"/><circle cx="70" cy="43" r="2.5" fill="#fff"/>
+    </svg>`
+  },
+  {
+    id: "dragonite",
+    name: "カイリュー",
+    type: "ドラゴン",
+    typeColor: "#6366f1",
+    star: 5,
+    maxHp: 250,
+    allyMaxHp: 160,
+    atk: 92,
+    enemyAtk: 38,
+    moveName: "りゅうせいぐん",
+    enemyMove: "げきりん",
+    imageUrl: "",
+    svg: `<svg viewBox="0 0 120 120">
+      <polygon points="22,42 44,54 28,74" fill="#14b8a6" stroke="#000" stroke-width="3"/>
+      <polygon points="98,42 76,54 92,74" fill="#14b8a6" stroke="#000" stroke-width="3"/>
+      <path d="M52,20 Q42,6 36,12" fill="none" stroke="#f59e0b" stroke-width="3"/>
+      <path d="M68,20 Q78,6 84,12" fill="none" stroke="#f59e0b" stroke-width="3"/>
+      <polygon points="60,12 55,24 65,24" fill="#fde047" stroke="#000" stroke-width="2"/>
+      <ellipse cx="60" cy="76" rx="34" ry="36" fill="#fbbf24" stroke="#000" stroke-width="3"/>
+      <ellipse cx="60" cy="80" rx="22" ry="26" fill="#fef3c7"/>
+      <circle cx="60" cy="38" r="20" fill="#fbbf24" stroke="#000" stroke-width="3"/>
+      <circle cx="52" cy="35" r="4" fill="#000"/><circle cx="53" cy="34" r="1.5" fill="#fff"/>
+      <circle cx="68" cy="35" r="4" fill="#000"/><circle cx="67" cy="34" r="1.5" fill="#fff"/>
+    </svg>`
+  }
+];
+
+function loadUnlocked() {
+  try {
+    const raw = window.localStorage.getItem("frenda_unlocked");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (_) {}
+  return ["pikachu", "wigglytuff"];
+}
+
+function saveUnlocked(ids) {
+  try {
+    window.localStorage.setItem("frenda_unlocked", JSON.stringify(ids));
+  } catch (_) {}
+}
+
+let unlockedIds = loadUnlocked();
+let selectedAllies = [];
+let allyStates = [];
+let currentEnemy = null;
+let enemyHp = 0;
+let battlePhase = "command";
+let timingPos = 0;
+let timingDir = 1;
+let timingTimer = null;
+let activeAllyIdx = 0;
+let focusIndex = 0;
+
+function getTypeMultiplier(atkType, defType) {
+  const chart = {
+    "でんき": { "ドラゴン": 0.8 },
+    "ほのお": { "ドラゴン": 0.8 },
+    "フェアリー": { "ドラゴン": 1.6 },
+    "ドラゴン": { "ドラゴン": 1.6, "フェアリー": 0.6 },
+    "エスパー": { "エスパー": 0.8 }
+  };
+  return (chart[atkType] && chart[atkType][defType]) ? chart[atkType][defType] : 1.1;
+}
+
+function renderPokeVisual(poke) {
+  if (!poke) return "";
+  if (poke.imageUrl) {
+    return `<img src="${poke.imageUrl}" alt="${poke.name}" style="width:100%; height:100%; object-fit:contain;">`;
+  }
+  return poke.svg || "";
+}
+
+function getFocusables() {
+  const activeScreen = document.querySelector(".screen.active");
+  if (!activeScreen) return [];
+  return Array.from(activeScreen.querySelectorAll(".focusable:not(.disabled)"));
+}
+
+function updateFocus(newIdx) {
+  const items = getFocusables();
+  document.querySelectorAll(".focusable").forEach(el => el.classList.remove("focused"));
+  if (items.length === 0) return;
+  focusIndex = ((newIdx % items.length) + items.length) % items.length;
+  items[focusIndex].classList.add("focused");
+}
+
+function showScreen(screenId) {
+  clearInterval(timingTimer);
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  const target = document.getElementById(screenId);
+  if (target) {
+    target.classList.add("active");
+  }
+  focusIndex = 0;
+  setTimeout(() => updateFocus(0), 20);
+}
+
+function openSelectScreen() {
+  selectedAllies = [];
+  const grid = document.getElementById("select-grid");
+  if (!grid) return;
+  grid.innerHTML = "";
+
+  POKEMON_DB.forEach(poke => {
+    const isUnlocked = unlockedIds.includes(poke.id);
+    const card = document.createElement("div");
+    card.className = `pick-card star-${poke.star} ${isUnlocked ? "focusable" : "locked"}`;
+    card.dataset.pokeId = poke.id;
+    if (isUnlocked) card.dataset.action = "toggle-ally";
+
+    card.innerHTML = `
+      <div class="pick-star">${"★".repeat(poke.star)}</div>
+      <div class="pick-art">${renderPokeVisual(poke)}</div>
+      <div class="pick-name">${isUnlocked ? poke.name : "？？？"}</div>
+      <div class="pick-type" style="background:${poke.typeColor}">${isUnlocked ? poke.type : "みゲット"}</div>
+    `;
+    grid.appendChild(card);
+  });
+
+  updateSelectCount();
+  showScreen("screen-select");
+}
+
+function updateSelectCount() {
+  const el = document.getElementById("select-count");
+  if (el) el.textContent = `えらんだかず：${selectedAllies.length} / 2`;
+  document.querySelectorAll("#select-grid .pick-card").forEach(card => {
+    const oldBadge = card.querySelector(".selected-badge");
+    if (oldBadge) oldBadge.remove();
+    if (selectedAllies.includes(card.dataset.pokeId)) {
+      const badge = document.createElement("div");
+      badge.className = "selected-badge";
+      badge.textContent = "せんたくちゅう";
+      card.appendChild(badge);
+    }
+  });
+}
+
+function openBoxScreen() {
+  const grid = document.getElementById("box-grid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  const countEl = document.getElementById("box-count");
+  if (countEl) countEl.textContent = `ゲットした かず：${unlockedIds.length} / ${POKEMON_DB.length}`;
+
+  POKEMON_DB.forEach(poke => {
+    const isUnlocked = unlockedIds.includes(poke.id);
+    const card = document.createElement("div");
+    card.className = `pick-card star-${poke.star} focusable ${isUnlocked ? "" : "locked"}`;
+    card.innerHTML = `
+      <div class="pick-star">${"★".repeat(poke.star)}</div>
+      <div class="pick-art">${renderPokeVisual(poke)}</div>
+      <div class="pick-name">${isUnlocked ? poke.name : "？？？"}</div>
+      <div class="pick-type" style="background:${poke.typeColor}">${isUnlocked ? poke.type : "まだだよ"}</div>
+    `;
+    grid.appendChild(card);
+  });
+  showScreen("screen-box");
+}
+
+function buildAllyPair() {
+  const pair = [];
+  for (const id of selectedAllies) {
+    if (!pair.includes(id) && POKEMON_DB.some(p => p.id === id)) {
+      pair.push(id);
+    }
+    if (pair.length === 2) return pair;
+  }
+  for (const id of unlockedIds) {
+    if (!pair.includes(id) && POKEMON_DB.some(p => p.id === id)) {
+      pair.push(id);
+    }
+    if (pair.length === 2) return pair;
+  }
+  for (const p of POKEMON_DB) {
+    if (!pair.includes(p.id)) {
+      pair.push(p.id);
+    }
+    if (pair.length === 2) return pair;
+  }
+  return ["pikachu", "wigglytuff"];
+}
+
+function startBattle() {
+  const pair = buildAllyPair();
+  allyStates = pair.map(id => {
+    const p = POKEMON_DB.find(x => x.id === id) || POKEMON_DB[0];
+    const hpVal = Number(p.allyMaxHp) || 120;
+    return { poke: p, hp: hpVal, maxHp: hpVal };
+  });
+
+  const unowned = POKEMON_DB.filter(p => !unlockedIds.includes(p.id));
+  const pool = (unowned.length > 0 && Math.random() < 0.7) ? unowned : POKEMON_DB;
+  currentEnemy = pool[Math.floor(Math.random() * pool.length)] || POKEMON_DB[1];
+  enemyHp = Number(currentEnemy.maxHp) || 200;
+
+  showScreen("screen-battle");
+
+  const starEl = document.getElementById("enemy-star");
+  const nameEl = document.getElementById("enemy-name");
+  const typeEl = document.getElementById("enemy-type");
+  const spriteEl = document.getElementById("enemy-sprite");
+
+  if (starEl) starEl.textContent = "★".repeat(currentEnemy.star || 3);
+  if (nameEl) nameEl.textContent = currentEnemy.name;
+  if (typeEl) {
+    typeEl.textContent = currentEnemy.type;
+    typeEl.style.background = currentEnemy.typeColor;
+  }
+  if (spriteEl) {
+    spriteEl.classList.remove("shake");
+    spriteEl.innerHTML = renderPokeVisual(currentEnemy);
+  }
+
+  updateEnemyHpUI();
+  renderAlliesUI();
+  showCommandMenu(`やせいの ${currentEnemy.name}（★${currentEnemy.star}）が あらわれた！ どうする？`);
+}
+
+function renderAlliesUI() {
+  const alliesZone = document.getElementById("allies-zone");
+  if (!alliesZone) return;
+  alliesZone.innerHTML = "";
+  allyStates.forEach((st, idx) => {
+    const p = st.poke;
+    const pct = Math.max(0, Math.min(100, (st.hp / st.maxHp) * 100));
+    const barColor = pct <= 25 ? "#ef4444" : (pct <= 50 ? "#f59e0b" : "linear-gradient(90deg, #22c55e, #84cc16)");
+    const div = document.createElement("div");
+    div.className = `ally-card ${st.hp <= 0 ? "fainted" : ""}`;
+    div.id = `ally-card-${idx}`;
+    div.innerHTML = `
+      <div class="ally-sprite">${renderPokeVisual(p)}</div>
+      <div class="ally-info">
+        <div style="display:flex; align-items:center; gap:0.6vw; flex-wrap:wrap;">
+          <span style="font-size:clamp(14px, 2.3vh, 26px); font-weight:900;">${p.name}</span>
+          <span class="type-badge" style="background:${p.typeColor}">${p.type}</span>
+        </div>
+        <div class="hp-bar-outer small" style="margin-top:0.5vh;">
+          <div class="hp-bar-inner" style="width:${pct}%; background:${barColor};"></div>
+        </div>
+        <div class="hp-text small">HP ${Math.max(0, st.hp)} / ${st.maxHp}</div>
+      </div>
+    `;
+    alliesZone.appendChild(div);
+  });
+}
+
+function updateEnemyHpUI() {
+  if (!currentEnemy) return;
+  const pct = Math.max(0, Math.min(100, (enemyHp / currentEnemy.maxHp) * 100));
+  const bar = document.getElementById("enemy-hp-bar");
+  const txt = document.getElementById("enemy-hp-text");
+  if (bar) {
+    bar.style.width = pct + "%";
+    if (pct <= 25) bar.style.background = "#ef4444";
+    else if (pct <= 50) bar.style.background = "#f59e0b";
+    else bar.style.background = "linear-gradient(90deg, #22c55e, #84cc16)";
+  }
+  if (txt) {
+    txt.textContent = `HP ${Math.max(0, enemyHp)} / ${currentEnemy.maxHp}`;
+  }
+}
+
+function showCommandMenu(msg) {
+  battlePhase = "command";
+  const msgEl = document.getElementById("battle-msg");
+  const ctrlEl = document.getElementById("battle-controls");
+  if (msgEl) msgEl.textContent = msg;
+  if (!ctrlEl || allyStates.length < 2) return;
+
+  const a0 = allyStates[0];
+  const a1 = allyStates[1];
+  const dis0 = a0.hp <= 0 ? "disabled" : "";
+  const dis1 = a1.hp <= 0 ? "disabled" : "";
+
+  ctrlEl.innerHTML = `
+    <div class="action-row">
+      <div class="cmd-btn focusable ${dis0}" ${a0.hp > 0 ? 'data-action="attack-0"' : ''}>${a0.poke.name}の こうげき！</div>
+      <div class="cmd-btn focusable ${dis1}" ${a1.hp > 0 ? 'data-action="attack-1"' : ''}>${a1.poke.name}の こうげき！</div>
+      <div class="cmd-btn ball-btn focusable" data-action="goto-get">ボールを なげる！</div>
+    </div>
+  `;
+  updateFocus(0);
+}
+
+function showAllFaintedMenu() {
+  battlePhase = "command";
+  const msgEl = document.getElementById("battle-msg");
+  const ctrlEl = document.getElementById("battle-controls");
+  if (msgEl) msgEl.textContent = `みかたの 2たいとも たおれてしまった…！ ラストチャンスで ボールを なげる？`;
+  if (ctrlEl) {
+    ctrlEl.innerHTML = `
+      <div class="action-row">
+        <div class="cmd-btn ball-btn focusable" data-action="goto-get">ラストチャンスで ボール！</div>
+        <div class="cmd-btn focusable" style="background:#475569;" data-action="back-title">タイトルへ もどる</div>
+      </div>
+    `;
+  }
+  updateFocus(0);
+}
+
+function startTimingAttack(allyIdx) {
+  if (!allyStates[allyIdx] || allyStates[allyIdx].hp <= 0) return;
+  battlePhase = "timing";
+  activeAllyIdx = allyIdx;
+  const ally = allyStates[allyIdx].poke;
+  const msgEl = document.getElementById("battle-msg");
+  const ctrlEl = document.getElementById("battle-controls");
+  if (msgEl) msgEl.textContent = `${ally.name}の「${ally.moveName}」！ 赤いところで タップ（または【けってい】）！`;
+  if (!ctrlEl) return;
+
+  ctrlEl.innerHTML = `
+    <div class="timing-container" id="timing-bar-tap">
+      <div class="timing-sweetspot"></div>
+      <div class="timing-cursor" id="timing-cursor"></div>
+    </div>
+  `;
+
+  const barTap = document.getElementById("timing-bar-tap");
+  if (barTap) {
+    barTap.addEventListener("click", () => {
+      if (battlePhase === "timing") resolveTimingAttack();
+    });
+  }
+
+  timingPos = 0;
+  timingDir = 1;
+  clearInterval(timingTimer);
+  timingTimer = setInterval(() => {
+    timingPos += timingDir * 2.6;
+    if (timingPos >= 97) { timingPos = 97; timingDir = -1; }
+    if (timingPos <= 0) { timingPos = 0; timingDir = 1; }
+    const cursor = document.getElementById("timing-cursor");
+    if (cursor) cursor.style.left = timingPos + "%";
+  }, 20);
+}
+
+function resolveTimingAttack() {
+  clearInterval(timingTimer);
+  battlePhase = "animating";
+  const ally = allyStates[activeAllyIdx].poke;
+
+  const isJust = (timingPos >= 38 && timingPos <= 62);
+  const mult = getTypeMultiplier(ally.type, currentEnemy.type);
+  const timingBonus = isJust ? 1.5 : 1.0;
+  const dmg = Math.round(ally.atk * mult * timingBonus);
+
+  enemyHp = Math.max(0, enemyHp - dmg);
+  updateEnemyHpUI();
+
+  const sprite = document.getElementById("enemy-sprite");
+  if (sprite) {
+    sprite.classList.remove("shake");
+    void sprite.offsetWidth;
+    sprite.classList.add("shake");
+  }
+
+  let effText = "";
+  if (mult > 1.2) effText = " こうかは ばつぐんだ！";
+  else if (mult < 1.0) effText = " こうかは いまひとつの ようだ…";
+
+  const justText = isJust ? "★大成功！★ " : "";
+  const msgEl = document.getElementById("battle-msg");
+  const ctrlEl = document.getElementById("battle-controls");
+  if (msgEl) msgEl.textContent = `${justText}${ally.name}の ${ally.moveName}！ ${dmg}の ダメージ！${effText}`;
+  if (ctrlEl) ctrlEl.innerHTML = "";
+
+  setTimeout(() => {
+    if (enemyHp <= 0) {
+      if (msgEl) msgEl.textContent = `${currentEnemy.name}を たおした！ ゲットタイムへ とつにゅう！`;
+      setTimeout(openGetScreen, 1300);
+    } else {
+      enemyAttackTurn();
+    }
+  }, 1350);
+}
+
+function enemyAttackTurn() {
+  const aliveIndices = allyStates
+    .map((st, i) => (st.hp > 0 ? i : -1))
+    .filter(i => i >= 0);
+
+  if (aliveIndices.length === 0) {
+    showAllFaintedMenu();
+    return;
+  }
+
+  const targetIdx = aliveIndices[Math.floor(Math.random() * aliveIndices.length)];
+  const targetState = allyStates[targetIdx];
+  const mult = getTypeMultiplier(currentEnemy.type, targetState.poke.type);
+  const dmg = Math.max(8, Math.round((currentEnemy.enemyAtk || 25) * mult));
+
+  targetState.hp = Math.max(0, targetState.hp - dmg);
+  renderAlliesUI();
+
+  const allyCardEl = document.getElementById(`ally-card-${targetIdx}`);
+  if (allyCardEl) {
+    allyCardEl.classList.remove("shake");
+    void allyCardEl.offsetWidth;
+    allyCardEl.classList.add("shake");
+  }
+
+  let effText = "";
+  if (mult > 1.2) effText = " ばつぐんだ！";
+  else if (mult < 1.0) effText = " いまひとつだ…";
+
+  const msgEl = document.getElementById("battle-msg");
+  if (msgEl) {
+    msgEl.textContent =
+      `あいての ${currentEnemy.name}の ${currentEnemy.enemyMove || "こうげき"}！ ${targetState.poke.name}に ${dmg}の ダメージ！${effText}`;
+  }
+
+  setTimeout(() => {
+    const stillAlive = allyStates.some(st => st.hp > 0);
+    if (!stillAlive) {
+      showAllFaintedMenu();
+    } else {
+      showCommandMenu(`つぎは どうする？（あいてHP ${enemyHp}）`);
+    }
+  }, 1450);
+}
+
+function openGetScreen() {
+  if (!currentEnemy) currentEnemy = POKEMON_DB[0];
+  const hpRatio = enemyHp / (currentEnemy.maxHp || 160);
+  let hint = "まだまだ げんきいっぱいだ！";
+  if (hpRatio <= 0) hint = "バッチリ 弱らせたぞ！ ゲットの 大チャンス！";
+  else if (hpRatio <= 0.4) hint = "だいぶ 弱っているぞ！ チャンス！";
+
+  const hintEl = document.getElementById("get-rate-hint");
+  const stage = document.getElementById("ball-stage");
+  const msgEl = document.getElementById("get-msg");
+  const container = document.getElementById("ball-choices");
+
+  if (hintEl) hintEl.textContent = hint;
+  if (stage) {
+    stage.innerHTML = renderPokeVisual(currentEnemy);
+    stage.style.width = "18vh";
+    stage.style.height = "18vh";
+    stage.classList.remove("wobble");
+  }
+  if (msgEl) msgEl.textContent = `${currentEnemy.name}に どの ボールを なげる？`;
+
+  const balls = [
+    { name: "モンスターボール", bonus: 0.15, color: "#ef4444", icon: "🔴" },
+    { name: "スーパーボール", bonus: 0.35, color: "#3b82f6", icon: "🔵" },
+    { name: "ハイパーボール", bonus: 0.55, color: "#eab308", icon: "🟡" },
+    { name: "マスターボール", bonus: 1.00, color: "#a855f7", icon: "🟣" }
+  ];
+
+  if (container) {
+    container.innerHTML = "";
+    balls.forEach(b => {
+      const btn = document.createElement("div");
+      btn.className = "ball-card focusable";
+      btn.style.borderColor = b.color;
+      btn.dataset.action = "throw-ball";
+      btn.dataset.bonus = b.bonus;
+      btn.dataset.icon = b.icon;
+      btn.dataset.ballName = b.name;
+      btn.innerHTML = `
+        <div style="font-size:clamp(28px, 5.5vh, 56px);">${b.icon}</div>
+        <div style="font-size:clamp(13px, 2.2vh, 24px); font-weight:900; margin-top:0.8vh;">${b.name}</div>
+      `;
+      container.appendChild(btn);
+    });
+  }
+
+  showScreen("screen-get");
+}
+
+function throwBall(bonus, icon, ballName) {
+  const container = document.getElementById("ball-choices");
+  const stage = document.getElementById("ball-stage");
+  const msgEl = document.getElementById("get-msg");
+  if (container) container.innerHTML = "";
+  if (stage) {
+    stage.innerHTML = `<div>${icon}</div>`;
+    stage.classList.add("wobble");
+  }
+  if (msgEl) msgEl.textContent = `${ballName}を なげた！ ゆら… ゆら… ゆら…`;
+
+  const hpFactor = (1 - (enemyHp / (currentEnemy.maxHp || 160))) * 0.55;
+  const catchRate = Math.min(1.0, 0.25 + hpFactor + bonus);
+  const success = Math.random() <= catchRate;
+
+  setTimeout(() => {
+    if (stage) stage.classList.remove("wobble");
+    if (success) {
+      if (!unlockedIds.includes(currentEnemy.id)) {
+        unlockedIds.push(currentEnemy.id);
+        saveUnlocked(unlockedIds);
+      }
+      if (stage) stage.innerHTML = renderPokeVisual(currentEnemy);
+      if (msgEl) msgEl.textContent = `やったー！ ★${currentEnemy.star}「${currentEnemy.name}」の フレンダピックを ゲットしたぞ！`;
+    } else {
+      if (stage) stage.innerHTML = `<div style="font-size:clamp(36px, 8vh, 80px);">💨</div>`;
+      if (msgEl) msgEl.textContent = `あぁっ！ ボールから ぬけだしてしまった！ また ちょうせんしよう！`;
+    }
+
+    if (container) {
+      container.innerHTML = `
+        <div class="big-btn focusable" data-action="back-title">タイトルへ もどる</div>
+        <div class="big-btn green focusable" data-action="goto-box">ピックを みる</div>
+      `;
+    }
+    updateFocus(0);
+  }, 2000);
+}
+
+function handleAction(el) {
+  if (!el || el.classList.contains("disabled")) return;
+  const action = el.dataset.action;
+  if (!action) return;
+
+  const items = getFocusables();
+  const idx = items.indexOf(el);
+  if (idx >= 0) updateFocus(idx);
+
+  if (action === "goto-select") openSelectScreen();
+  else if (action === "goto-box") openBoxScreen();
+  else if (action === "back-title") showScreen("screen-title");
+  else if (action === "toggle-ally") {
+    const id = el.dataset.pokeId;
+    if (selectedAllies.includes(id)) {
+      selectedAllies = selectedAllies.filter(x => x !== id);
+    } else if (selectedAllies.length < 2) {
+      selectedAllies.push(id);
+    }
+    updateSelectCount();
+  }
+  else if (action === "start-battle") startBattle();
+  else if (action === "attack-0") startTimingAttack(0);
+  else if (action === "attack-1") startTimingAttack(1);
+  else if (action === "goto-get") openGetScreen();
+  else if (action === "throw-ball") {
+    throwBall(parseFloat(el.dataset.bonus), el.dataset.icon, el.dataset.ballName);
+  }
+}
+
+document.addEventListener("click", (e) => {
+  try {
+    const target = e.target.closest("[data-action]");
+    if (target) {
+      handleAction(target);
+    }
+  } catch (err) {
+    showError("Click: " + (err && err.message ? err.message : String(err)));
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  try {
+    if (battlePhase === "timing") {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        resolveTimingAttack();
+      }
+      return;
+    }
+
+    const items = getFocusables();
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      e.preventDefault();
+      updateFocus(focusIndex + 1);
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      e.preventDefault();
+      updateFocus(focusIndex - 1);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      const current = items[focusIndex];
+      if (current) handleAction(current);
+    } else if (e.key === "Backspace" || e.key === "Escape") {
+      e.preventDefault();
+      clearInterval(timingTimer);
+      battlePhase = "command";
+      showScreen("screen-title");
+    }
+  } catch (err) {
+    showError("Key: " + (err && err.message ? err.message : String(err)));
+  }
+});
+
+updateFocus(0);
+</script>
+</body>
+</html>
