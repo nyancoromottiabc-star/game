@@ -566,7 +566,7 @@
       <div class="big-btn focusable focused" data-action="goto-select">バトルに しゅっぱつ！</div>
       <div class="big-btn green focusable" data-action="goto-box">ピックを みる</div>
     </div>
-    <div class="header-hint">タップ・リモコン・コントローラー（○/×でけってい）で あそべるよ！</div>
+    <div class="header-hint">タップ・リモコン・コントローラー（× / STARTでけってい）で あそべるよ！</div>
   </div>
 
   <!-- 2. 味方2体を選ぶ画面 -->
@@ -1455,8 +1455,8 @@ document.addEventListener("keydown", (e) => {
     const isRight = key === "ArrowRight" || key === "Right" || code === 39 || code === 22;
     // Enter / D-pad中央(23) / ゲームパッド A・Bボタン(96, 97) を決定として扱う
     const isSelect = key === "Enter" || key === " " || key === "Select" ||
-                     key === "GamepadA" || key === "GamepadB" ||
-                     code === 13 || code === 23 || code === 96 || code === 97;
+                     key === "GamepadA" ||
+                     code === 13 || code === 23 || code === 96;
     // Backspace / Esc / Android戻る(4) / ゲームパッド X・Y・SELECT(99, 100, 109)
     const isBack = key === "Backspace" || key === "Escape" || key === "GoBack" ||
                    key === "GamepadX" || key === "GamepadY" ||
@@ -1513,8 +1513,8 @@ function pollGamepads() {
         else if (justPressed(14)) processInputCommand("left");
         else if (justPressed(15)) processInputCommand("right");
 
-        // 決定ボタン（0=×/A, 1=○/B, 9=START）※海外/日本配列どちらでも決定できるよう両方対応
-        if (justPressed(0) || justPressed(1) || justPressed(9)) {
+        // 決定ボタン（0=×/A, 9=START）※○ボタン(1)はBrowseHere側のメニュー/戻る操作と競合するため除外
+        if (justPressed(0) || justPressed(9)) {
           processInputCommand("select");
         }
         // 戻るボタン（2=□/X, 3=△/Y, 8=SELECT）
