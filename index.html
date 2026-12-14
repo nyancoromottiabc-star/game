@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ポケモンフレンダ風 バトル＆ゲット！</title>
 <style>
+  /* 画面全体で使い回すカラー変数とリモコン/選択時の発光スタイル定義 */
   :root {
     --bg-dark: #0f172a;
     --panel-bg: #1e293b;
@@ -14,6 +15,7 @@
     --focus-glow: 0 0 0 6px #facc15, 0 0 25px rgba(250, 204, 21, 0.85);
   }
 
+  /* 全要素共通リセット（文字選択防止・タップ時のハイライト・余白初期化） */
   * {
     box-sizing: border-box;
     user-select: none;
@@ -22,6 +24,7 @@
     padding: 0;
   }
 
+  /* ページ全体を中央寄せし、はみ出しスクロールを防ぐ */
   body {
     background-color: #020617;
     color: var(--text-main);
@@ -34,6 +37,7 @@
     overflow: hidden;
   }
 
+  /* 実行時エラーを画面上部に表示するデバッグ用バナー（通常は非表示） */
   #err-banner {
     display: none;
     width: 100%;
@@ -45,6 +49,7 @@
     word-break: break-all;
   }
 
+  /* 16:9比率を意識したメインのゲーム画面枠 */
   #tv-screen {
     width: 100vw;
     height: 100vh;
@@ -61,6 +66,7 @@
     box-shadow: 0 0 50px rgba(0,0,0,0.9);
   }
 
+  /* 各画面（タイトル・選択・バトル・ゲット・ボックス）のベーススタイル */
   .screen {
     display: none;
     width: 100%;
@@ -70,10 +76,12 @@
     gap: 1.2vh;
   }
 
+  /* 現在表示中の画面だけ flex 表示にする */
   .screen.active {
     display: flex;
   }
 
+  /* リモコン操作やタップ対象となるフォーカス可能要素 */
   .focusable {
     cursor: pointer;
     touch-action: manipulation;
@@ -81,6 +89,7 @@
     border: 4px solid rgba(255,255,255,0.2);
   }
 
+  /* フォーカス中・押下中の強調表示（拡大＋金色の枠と光彩） */
   .focusable:focus,
   .focusable.focused,
   .focusable:active {
@@ -91,11 +100,13 @@
     z-index: 10;
   }
 
+  /* 行動不能（HP0など）で選択できない要素の見た目 */
   .focusable.disabled {
     opacity: 0.45;
     filter: grayscale(0.7);
   }
 
+  /* 画面上部のタイトル＆操作ガイドバー */
   .header-bar {
     display: flex;
     justify-content: space-between;
@@ -123,6 +134,7 @@
     border-radius: 999px;
   }
 
+  /* --- タイトル画面 --- */
   #screen-title {
     align-items: center;
     justify-content: center;
@@ -175,6 +187,7 @@
     background: linear-gradient(180deg, #10b981, #047857);
   }
 
+  /* --- ピック選択・ピック一覧（5列グリッド） --- */
   .pick-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -183,6 +196,7 @@
     width: 100%;
   }
 
+  /* フレンダピック風の八角形切り抜きカード */
   .pick-card {
     background: #1e293b;
     border-radius: 18px;
@@ -196,6 +210,7 @@
     box-shadow: inset 0 0 20px rgba(255,255,255,0.2);
   }
 
+  /* レアリティ（★の数）に応じたカード背景色 */
   .pick-card.star-5 {
     background: linear-gradient(135deg, #7f1d1d, #dc2626, #f59e0b);
   }
@@ -207,6 +222,7 @@
     background: linear-gradient(135deg, #1e3a8a, #2563eb, #38bdf8);
   }
 
+  /* 未ゲットのピックを暗転させるスタイル */
   .pick-card.locked {
     filter: grayscale(1) brightness(0.45);
   }
@@ -259,6 +275,7 @@
     text-overflow: ellipsis;
   }
 
+  /* 選択中の味方ピック右上に表示するバッジ */
   .selected-badge {
     position: absolute;
     top: 0.6vh;
@@ -273,6 +290,7 @@
     white-space: nowrap;
   }
 
+  /* --- バトル画面 --- */
   .battle-arena {
     flex: 1;
     display: flex;
@@ -281,6 +299,7 @@
     gap: 1vh;
   }
 
+  /* 相手ポケモン表示エリア */
   .enemy-zone {
     display: flex;
     justify-content: space-between;
@@ -317,6 +336,7 @@
     white-space: nowrap;
   }
 
+  /* HPゲージの外枠と残量バー */
   .hp-bar-outer {
     width: 100%;
     height: 2.6vh;
@@ -360,6 +380,7 @@
     transition: transform 0.2s;
   }
 
+  /* 被ダメージ時の揺れアニメーション */
   .shake {
     animation: shakeAnim 0.4s ease;
   }
@@ -371,6 +392,7 @@
     75% { transform: translateX(-10px); }
   }
 
+  /* 味方2体を表示するエリア */
   .allies-zone {
     display: flex;
     justify-content: space-around;
@@ -389,6 +411,7 @@
     transition: opacity 0.3s ease, border-color 0.3s ease;
   }
 
+  /* 味方のHPが0になったときの表示 */
   .ally-card.fainted {
     opacity: 0.45;
     border-color: #ef4444;
@@ -407,6 +430,7 @@
     flex-shrink: 0;
   }
 
+  /* バトル下部のメッセージ＆コマンドパネル */
   .control-panel {
     background: #0f172a;
     border: 4px solid #38bdf8;
@@ -448,6 +472,7 @@
     background: #dc2626;
   }
 
+  /* 攻撃タイミング目押しゲージ（中央40%〜60%が当たりゾーン） */
   .timing-container {
     width: 100%;
     height: 5.5vh;
@@ -480,6 +505,7 @@
     box-shadow: 0 0 15px #fff;
   }
 
+  /* --- ゲットタイム画面 --- */
   #screen-get {
     align-items: center;
     justify-content: space-around;
@@ -494,6 +520,7 @@
     transition: transform 0.3s;
   }
 
+  /* ボールが左右に揺れるアニメーション */
   .wobble {
     animation: wobbleAnim 0.6s ease-in-out infinite;
   }
@@ -524,9 +551,12 @@
 </style>
 </head>
 <body>
+<!-- 予期しないエラー発生時にメッセージを表示する領域 -->
 <div id="err-banner"></div>
 
+<!-- メイン画面コンテナ -->
 <div id="tv-screen">
+  <!-- 1. タイトル画面 -->
   <div id="screen-title" class="screen active">
     <div class="logo-box">
       <div class="logo-sub">タッグバトル＆ゲット！</div>
@@ -536,14 +566,16 @@
       <div class="big-btn focusable focused" data-action="goto-select">バトルに しゅっぱつ！</div>
       <div class="big-btn green focusable" data-action="goto-box">ピックを みる</div>
     </div>
-    <div class="header-hint">タップ でも リモコンの【◀ ▶＋けってい】でも あそべるよ！</div>
+    <div class="header-hint">タップ・リモコン・コントローラー（○/×でけってい）で あそべるよ！</div>
   </div>
 
+  <!-- 2. 味方2体を選ぶ画面 -->
   <div id="screen-select" class="screen">
     <div class="header-bar">
       <div class="header-title">いっしょに たたかう 2たいを えらぼう！</div>
       <div class="header-hint" id="select-count">えらんだかず：0 / 2</div>
     </div>
+    <!-- 選択可能なポケモンカード一覧（JSで動的生成） -->
     <div class="pick-grid" id="select-grid"></div>
     <div style="display:flex; justify-content:space-between; align-items:center; gap:2vw;">
       <div class="cmd-btn focusable" style="max-width:24vw; background:#475569;" data-action="back-title">もどる</div>
@@ -551,8 +583,10 @@
     </div>
   </div>
 
+  <!-- 3. タッグバトル画面 -->
   <div id="screen-battle" class="screen">
     <div class="battle-arena">
+      <!-- 相手ポケモン情報とスプライト -->
       <div class="enemy-zone">
         <div class="status-box">
           <div class="poke-title-row">
@@ -568,30 +602,37 @@
         <div class="enemy-sprite" id="enemy-sprite"></div>
       </div>
 
+      <!-- 味方2体のステータスカード（JSで動的生成） -->
       <div class="allies-zone" id="allies-zone"></div>
     </div>
 
+    <!-- バトルメッセージと行動ボタン／タイミングゲージ表示欄 -->
     <div class="control-panel">
       <div class="message-text" id="battle-msg">やせいの ポケモンが とびだしてきた！</div>
       <div id="battle-controls"></div>
     </div>
   </div>
 
+  <!-- 4. ゲットタイム画面 -->
   <div id="screen-get" class="screen">
     <div class="header-bar" style="width:100%;">
       <div class="header-title">ゲットタイム！ ボールを なげよう！</div>
       <div class="header-hint" id="get-rate-hint">弱らせたから ゲットしやすいぞ！</div>
     </div>
+    <!-- 相手ポケモンやボールの演出ステージ -->
     <div class="ball-throw-stage" id="ball-stage">🔴</div>
     <div class="message-text" id="get-msg">どの ボールを なげる？</div>
+    <!-- ボール選択肢や結果後のボタン群（JSで動的生成） -->
     <div class="ball-choices" id="ball-choices"></div>
   </div>
 
+  <!-- 5. ゲット済みピック一覧（ボックス）画面 -->
   <div id="screen-box" class="screen">
     <div class="header-bar">
       <div class="header-title">あつめた フレンダピック</div>
       <div class="header-hint" id="box-count">ゲットした かず：0 / 5</div>
     </div>
+    <!-- 所持・未所持ピックカード一覧（JSで動的生成） -->
     <div class="pick-grid" id="box-grid"></div>
     <div style="display:flex; justify-content:center;">
       <div class="cmd-btn focusable" style="max-width:32vw; background:#475569;" data-action="back-title">タイトルへ もどる</div>
@@ -600,6 +641,7 @@
 </div>
 
 <script>
+// 画面上部にエラーメッセージを表示するヘルパー
 function showError(msg) {
   const b = document.getElementById("err-banner");
   if (b) {
@@ -608,6 +650,7 @@ function showError(msg) {
   }
 }
 
+// 同期エラーと未処理の Promise エラーを捕捉して画面に出す
 window.addEventListener("error", (ev) => {
   showError((ev.message || "unknown") + " @" + (ev.lineno || 0));
 });
@@ -616,6 +659,7 @@ window.addEventListener("unhandledrejection", (ev) => {
   showError("Promise: " + (ev.reason ? String(ev.reason) : "unknown"));
 });
 
+// 登場するポケモンのマスタデータ（ステータス・技・SVGイラスト）
 const POKEMON_DB = [
   {
     id: "pikachu",
@@ -623,10 +667,10 @@ const POKEMON_DB = [
     type: "でんき",
     typeColor: "#eab308",
     star: 4,
-    maxHp: 160,
-    allyMaxHp: 120,
-    atk: 65,
-    enemyAtk: 26,
+    maxHp: 160,      // 相手として出現したときのHP
+    allyMaxHp: 120,  // 味方として参戦したときのHP
+    atk: 65,         // 味方時の攻撃力基準値
+    enemyAtk: 26,    // 相手時の攻撃ダメージ基準値
     moveName: "10まんボルト",
     enemyMove: "かみなり",
     imageUrl: "",
@@ -743,6 +787,7 @@ const POKEMON_DB = [
   }
 ];
 
+// localStorage からゲット済みポケモンID一覧を読み込む（未保存やエラー時は初期2体）
 function loadUnlocked() {
   try {
     const raw = window.localStorage.getItem("frenda_unlocked");
@@ -754,24 +799,27 @@ function loadUnlocked() {
   return ["pikachu", "wigglytuff"];
 }
 
+// ゲット済みポケモンID一覧を localStorage に保存する
 function saveUnlocked(ids) {
   try {
     window.localStorage.setItem("frenda_unlocked", JSON.stringify(ids));
   } catch (_) {}
 }
 
-let unlockedIds = loadUnlocked();
-let selectedAllies = [];
-let allyStates = [];
-let currentEnemy = null;
-let enemyHp = 0;
-let battlePhase = "command";
-let timingPos = 0;
-let timingDir = 1;
-let timingTimer = null;
-let activeAllyIdx = 0;
-let focusIndex = 0;
+// ゲーム全体の進行状態変数
+let unlockedIds = loadUnlocked();   // ゲット済みのID配列
+let selectedAllies = [];          // 選択画面で選んだ味方ID配列（最大2体）
+let allyStates = [];              // バトル中の味方2体の現在状態（{ poke, hp, maxHp }）
+let currentEnemy = null;          // 現在の相手ポケモンオブジェクト
+let enemyHp = 0;                  // 現在の相手ポケモンHP
+let battlePhase = "command";      // "command"（行動選択）/ "timing"（目押し中）/ "animating"（演出中）
+let timingPos = 0;                // タイミングカーソル位置（0〜97%）
+let timingDir = 1;                // カーソル移動方向（1: 右へ, -1: 左へ）
+let timingTimer = null;           // setInterval のタイマーID
+let activeAllyIdx = 0;            // 攻撃中の味方インデックス（0 または 1）
+let focusIndex = 0;               // 現在フォーカス中の要素番号
 
+// 攻撃タイプと防御タイプの組み合わせからダメージ倍率を返す
 function getTypeMultiplier(atkType, defType) {
   const chart = {
     "でんき": { "ドラゴン": 0.8 },
@@ -783,6 +831,7 @@ function getTypeMultiplier(atkType, defType) {
   return (chart[atkType] && chart[atkType][defType]) ? chart[atkType][defType] : 1.1;
 }
 
+// ポケモンの画像（imageUrl があれば img、なければ内蔵 SVG）をHTML文字列で返す
 function renderPokeVisual(poke) {
   if (!poke) return "";
   if (poke.imageUrl) {
@@ -791,12 +840,14 @@ function renderPokeVisual(poke) {
   return poke.svg || "";
 }
 
+// 現在アクティブな画面内にある、操作可能（disabledでない）.focusable要素一覧を取得
 function getFocusables() {
   const activeScreen = document.querySelector(".screen.active");
   if (!activeScreen) return [];
   return Array.from(activeScreen.querySelectorAll(".focusable:not(.disabled)"));
 }
 
+// キーボード/リモコン操作用に tabindex を同期（現在フォーカス中の要素のみ0）
 function syncFocusableTabIndexes(items) {
   document.querySelectorAll(".focusable").forEach(el => {
     el.setAttribute("tabindex", "-1");
@@ -806,6 +857,7 @@ function syncFocusableTabIndexes(items) {
   });
 }
 
+// 指定インデックスの要素へフォーカスを移動し、.focused クラスと DOM focus を適用
 function updateFocus(newIdx) {
   const items = getFocusables();
   document.querySelectorAll(".focusable").forEach(el => el.classList.remove("focused"));
@@ -821,6 +873,7 @@ function updateFocus(newIdx) {
   }
 }
 
+// 十字キー（上・下・左・右）の向きに応じて画面上の位置から最も近い次の要素を探す
 function getDirectionalFocusIndex(items, currentIdx, key) {
   if (items.length <= 1) return currentIdx;
   const rects = items.map(el => el.getBoundingClientRect());
@@ -843,6 +896,7 @@ function getDirectionalFocusIndex(items, currentIdx, key) {
     let primary = 0;
     let secondary = 0;
 
+    // 指定方向に進んでいる要素だけを候補にする
     if (key === "ArrowRight" && dx > 6) {
       valid = true;
       primary = dx;
@@ -862,6 +916,7 @@ function getDirectionalFocusIndex(items, currentIdx, key) {
     }
 
     if (valid) {
+      // 進行方向の距離＋ズレ（垂直/水平方向の差）に重みを付けたスコアで判定
       const score = primary + secondary * 2.2;
       if (score < bestScore) {
         bestScore = score;
@@ -870,11 +925,13 @@ function getDirectionalFocusIndex(items, currentIdx, key) {
     }
   });
 
+  // 該当方向の要素が見つからない場合は前後の要素へフォールバック
   if (bestIdx >= 0) return bestIdx;
   if (key === "ArrowRight" || key === "ArrowDown") return currentIdx + 1;
   return currentIdx - 1;
 }
 
+// 指定した画面IDへ切り替え、タイマー停止と初期フォーカス設定を行う
 function showScreen(screenId) {
   clearInterval(timingTimer);
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
@@ -886,6 +943,7 @@ function showScreen(screenId) {
   setTimeout(() => updateFocus(0), 20);
 }
 
+// 味方選択画面を初期化して開く
 function openSelectScreen() {
   selectedAllies = [];
   const grid = document.getElementById("select-grid");
@@ -912,6 +970,7 @@ function openSelectScreen() {
   showScreen("screen-select");
 }
 
+// 選択中の味方数表示と、各カードの「せんたくちゅう」バッジを更新する
 function updateSelectCount() {
   const el = document.getElementById("select-count");
   if (el) el.textContent = `えらんだかず：${selectedAllies.length} / 2`;
@@ -927,6 +986,7 @@ function updateSelectCount() {
   });
 }
 
+// ゲット済みピック一覧画面を開き、所持状況を表示する
 function openBoxScreen() {
   const grid = document.getElementById("box-grid");
   if (!grid) return;
@@ -949,6 +1009,7 @@ function openBoxScreen() {
   showScreen("screen-box");
 }
 
+// 選択された味方（不足分は所持済みやマスタから補完）で2体編成を作る
 function buildAllyPair() {
   const pair = [];
   for (const id of selectedAllies) {
@@ -972,6 +1033,7 @@ function buildAllyPair() {
   return ["pikachu", "wigglytuff"];
 }
 
+// バトルを開始し、味方2体・相手ポケモン・HP・画面表示を初期化する
 function startBattle() {
   const pair = buildAllyPair();
   allyStates = pair.map(id => {
@@ -980,6 +1042,7 @@ function startBattle() {
     return { poke: p, hp: hpVal, maxHp: hpVal };
   });
 
+  // 未所持ポケモンが出やすいように抽選プールを作る（70%で未所持優先）
   const unowned = POKEMON_DB.filter(p => !unlockedIds.includes(p.id));
   const pool = (unowned.length > 0 && Math.random() < 0.7) ? unowned : POKEMON_DB;
   currentEnemy = pool[Math.floor(Math.random() * pool.length)] || POKEMON_DB[1];
@@ -1008,6 +1071,7 @@ function startBattle() {
   showCommandMenu(`やせいの ${currentEnemy.name}（★${currentEnemy.star}）が あらわれた！ どうする？`);
 }
 
+// バトル画面の味方2体カード（HPバー・数値・戦闘不能状態）を描画する
 function renderAlliesUI() {
   const alliesZone = document.getElementById("allies-zone");
   if (!alliesZone) return;
@@ -1036,6 +1100,7 @@ function renderAlliesUI() {
   });
 }
 
+// 相手ポケモンのHPゲージ幅・色・HP表記を更新する
 function updateEnemyHpUI() {
   if (!currentEnemy) return;
   const pct = Math.max(0, Math.min(100, (enemyHp / currentEnemy.maxHp) * 100));
@@ -1052,6 +1117,7 @@ function updateEnemyHpUI() {
   }
 }
 
+// プレイヤーの行動選択メニュー（味方1の攻撃 / 味方2の攻撃 / ボールを投げる）を表示
 function showCommandMenu(msg) {
   battlePhase = "command";
   const msgEl = document.getElementById("battle-msg");
@@ -1074,6 +1140,7 @@ function showCommandMenu(msg) {
   updateFocus(0);
 }
 
+// 味方2体が両方たおれたときのラストチャンスメニューを表示
 function showAllFaintedMenu() {
   battlePhase = "command";
   const msgEl = document.getElementById("battle-msg");
@@ -1090,6 +1157,7 @@ function showAllFaintedMenu() {
   updateFocus(0);
 }
 
+// 攻撃のタイミング目押しゲージを開始し、カーソルを左右に往復させる
 function startTimingAttack(allyIdx) {
   if (!allyStates[allyIdx] || allyStates[allyIdx].hp <= 0) return;
   battlePhase = "timing";
@@ -1126,6 +1194,7 @@ function startTimingAttack(allyIdx) {
   }, 20);
 }
 
+// 目押し位置（38%〜62%で1.5倍）とタイプ相性からダメージを計算し、相手へ攻撃を反映する
 function resolveTimingAttack() {
   clearInterval(timingTimer);
   battlePhase = "animating";
@@ -1139,6 +1208,7 @@ function resolveTimingAttack() {
   enemyHp = Math.max(0, enemyHp - dmg);
   updateEnemyHpUI();
 
+  // 相手スプライトの揺れアニメを再再生
   const sprite = document.getElementById("enemy-sprite");
   if (sprite) {
     sprite.classList.remove("shake");
@@ -1156,6 +1226,7 @@ function resolveTimingAttack() {
   if (msgEl) msgEl.textContent = `${justText}${ally.name}の ${ally.moveName}！ ${dmg}の ダメージ！${effText}`;
   if (ctrlEl) ctrlEl.innerHTML = "";
 
+  // 相手のHPが0ならゲットタイムへ、残っていれば相手の反撃ターンへ進む
   setTimeout(() => {
     if (enemyHp <= 0) {
       if (msgEl) msgEl.textContent = `${currentEnemy.name}を たおした！ ゲットタイムへ とつにゅう！`;
@@ -1166,6 +1237,7 @@ function resolveTimingAttack() {
   }, 1350);
 }
 
+// 生存している味方から1体を選び、相手ポケモンの反撃ダメージを与える
 function enemyAttackTurn() {
   const aliveIndices = allyStates
     .map((st, i) => (st.hp > 0 ? i : -1))
@@ -1201,6 +1273,7 @@ function enemyAttackTurn() {
       `あいての ${currentEnemy.name}の ${currentEnemy.enemyMove || "こうげき"}！ ${targetState.poke.name}に ${dmg}の ダメージ！${effText}`;
   }
 
+  // 反撃後の生存確認をして次の行動選択へ戻す
   setTimeout(() => {
     const stillAlive = allyStates.some(st => st.hp > 0);
     if (!stillAlive) {
@@ -1211,6 +1284,7 @@ function enemyAttackTurn() {
   }, 1450);
 }
 
+// ゲットタイム画面を開き、相手の残りHPに応じたヒントとボール選択肢を表示する
 function openGetScreen() {
   if (!currentEnemy) currentEnemy = POKEMON_DB[0];
   const hpRatio = enemyHp / (currentEnemy.maxHp || 160);
@@ -1260,6 +1334,7 @@ function openGetScreen() {
   showScreen("screen-get");
 }
 
+// 選択したボールを投げ、相手の減り具合＋ボール補正から捕獲判定と保存を行う
 function throwBall(bonus, icon, ballName) {
   const container = document.getElementById("ball-choices");
   const stage = document.getElementById("ball-stage");
@@ -1299,6 +1374,7 @@ function throwBall(bonus, icon, ballName) {
   }, 2000);
 }
 
+// 各ボタン・カードに設定された data-action に応じた処理を実行する
 function handleAction(el) {
   if (!el || el.classList.contains("disabled")) return;
   const action = el.dataset.action;
@@ -1329,6 +1405,7 @@ function handleAction(el) {
   }
 }
 
+// 画面タップ／クリック時のイベント委譲
 document.addEventListener("click", (e) => {
   try {
     const target = e.target.closest("[data-action]");
@@ -1340,52 +1417,136 @@ document.addEventListener("click", (e) => {
   }
 });
 
+// 十字キー・決定・戻るの共通入力処理（キーボード・リモコン・ゲームパッド共通）
+function processInputCommand(cmd) {
+  // タイミングゲージ動作中は決定入力で即座に攻撃判定を行う
+  if (battlePhase === "timing") {
+    if (cmd === "select") {
+      resolveTimingAttack();
+    }
+    return;
+  }
+
+  const items = getFocusables();
+  if (cmd === "right" || cmd === "down" || cmd === "left" || cmd === "up") {
+    const dirMap = { right: "ArrowRight", down: "ArrowDown", left: "ArrowLeft", up: "ArrowUp" };
+    const nextIdx = getDirectionalFocusIndex(items, focusIndex, dirMap[cmd]);
+    updateFocus(nextIdx);
+  } else if (cmd === "select") {
+    const current = items[focusIndex] || document.activeElement;
+    if (current && current.dataset && current.dataset.action) {
+      handleAction(current);
+    }
+  } else if (cmd === "back") {
+    clearInterval(timingTimer);
+    battlePhase = "command";
+    showScreen("screen-title");
+  }
+}
+
+// TVリモコン・キーボード・Androidゲームパッドのキーイベント操作
 document.addEventListener("keydown", (e) => {
   try {
     const key = e.key || e.code;
     const code = e.keyCode || e.which;
-    const isUp = key === "ArrowUp" || key === "Up" || code === 38;
-    const isDown = key === "ArrowDown" || key === "Down" || code === 40;
-    const isLeft = key === "ArrowLeft" || key === "Left" || code === 37;
-    const isRight = key === "ArrowRight" || key === "Right" || code === 39;
-    const isSelect = key === "Enter" || key === " " || key === "Select" || code === 13 || code === 23;
-    const isBack = key === "Backspace" || key === "Escape" || key === "GoBack" || code === 4 || code === 8;
+    const isUp = key === "ArrowUp" || key === "Up" || code === 38 || code === 19;
+    const isDown = key === "ArrowDown" || key === "Down" || code === 40 || code === 20;
+    const isLeft = key === "ArrowLeft" || key === "Left" || code === 37 || code === 21;
+    const isRight = key === "ArrowRight" || key === "Right" || code === 39 || code === 22;
+    // Enter / D-pad中央(23) / ゲームパッド A・Bボタン(96, 97) を決定として扱う
+    const isSelect = key === "Enter" || key === " " || key === "Select" ||
+                     key === "GamepadA" || key === "GamepadB" ||
+                     code === 13 || code === 23 || code === 96 || code === 97;
+    // Backspace / Esc / Android戻る(4) / ゲームパッド X・Y・SELECT(99, 100, 109)
+    const isBack = key === "Backspace" || key === "Escape" || key === "GoBack" ||
+                   key === "GamepadX" || key === "GamepadY" ||
+                   code === 4 || code === 8 || code === 99 || code === 100 || code === 109;
 
     if (battlePhase === "timing") {
       if (isSelect) {
         e.preventDefault();
         e.stopPropagation();
-        resolveTimingAttack();
+        processInputCommand("select");
       }
       return;
     }
 
-    const items = getFocusables();
     if (isRight || isDown || isLeft || isUp) {
       e.preventDefault();
       e.stopPropagation();
-      const dirKey = isRight ? "ArrowRight" : (isDown ? "ArrowDown" : (isLeft ? "ArrowLeft" : "ArrowUp"));
-      const nextIdx = getDirectionalFocusIndex(items, focusIndex, dirKey);
-      updateFocus(nextIdx);
+      processInputCommand(isRight ? "right" : (isDown ? "down" : (isLeft ? "left" : "up")));
     } else if (isSelect) {
       e.preventDefault();
       e.stopPropagation();
-      const current = items[focusIndex] || document.activeElement;
-      if (current && current.dataset && current.dataset.action) {
-        handleAction(current);
-      }
+      processInputCommand("select");
     } else if (isBack) {
       e.preventDefault();
       e.stopPropagation();
-      clearInterval(timingTimer);
-      battlePhase = "command";
-      showScreen("screen-title");
+      processInputCommand("back");
     }
   } catch (err) {
     showError("Key: " + (err && err.message ? err.message : String(err)));
   }
 }, true);
 
+// Gamepad API によるコントローラー（PS3 DUALSHOCK 3 / 各種USB・Bluetoothパッド）入力監視
+const prevPadButtons = new Map();
+const prevPadAxesDir = new Map();
+
+function pollGamepads() {
+  try {
+    if (navigator.getGamepads) {
+      const pads = navigator.getGamepads();
+      for (let i = 0; i < pads.length; i++) {
+        const pad = pads[i];
+        if (!pad) continue;
+
+        const prevBtns = prevPadButtons.get(pad.index) || [];
+        const curBtns = pad.buttons.map(b => Boolean(b && (b.pressed || b.value > 0.5)));
+
+        // 押された瞬間（前回false → 今回true）だけ反応させる
+        const justPressed = (idx) => Boolean(curBtns[idx] && !prevBtns[idx]);
+
+        // 十字キー（標準マッピング: 12=上, 13=下, 14=左, 15=右）
+        if (justPressed(12)) processInputCommand("up");
+        else if (justPressed(13)) processInputCommand("down");
+        else if (justPressed(14)) processInputCommand("left");
+        else if (justPressed(15)) processInputCommand("right");
+
+        // 決定ボタン（0=×/A, 1=○/B, 9=START）※海外/日本配列どちらでも決定できるよう両方対応
+        if (justPressed(0) || justPressed(1) || justPressed(9)) {
+          processInputCommand("select");
+        }
+        // 戻るボタン（2=□/X, 3=△/Y, 8=SELECT）
+        else if (justPressed(2) || justPressed(3) || justPressed(8)) {
+          processInputCommand("back");
+        }
+
+        prevPadButtons.set(pad.index, curBtns);
+
+        // アナログスティック左（axes[0]=左右, axes[1]=上下）またはPOVハットスイッチ対応
+        const axX = pad.axes && pad.axes.length > 0 ? pad.axes[0] : 0;
+        const axY = pad.axes && pad.axes.length > 1 ? pad.axes[1] : 0;
+        let stickDir = "";
+        if (axX > 0.55) stickDir = "right";
+        else if (axX < -0.55) stickDir = "left";
+        else if (axY > 0.55) stickDir = "down";
+        else if (axY < -0.55) stickDir = "up";
+
+        const prevDir = prevPadAxesDir.get(pad.index) || "";
+        if (stickDir && stickDir !== prevDir) {
+          processInputCommand(stickDir);
+        }
+        prevPadAxesDir.set(pad.index, stickDir);
+      }
+    }
+  } catch (_) {}
+  window.requestAnimationFrame(pollGamepads);
+}
+
+window.requestAnimationFrame(pollGamepads);
+
+// 初期表示時のフォーカスを先頭要素に設定
 updateFocus(0);
 </script>
 </body>
