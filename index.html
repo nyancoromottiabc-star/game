@@ -1178,7 +1178,10 @@ function startTimingAttack(allyIdx) {
   const barTap = document.getElementById("timing-bar-tap");
   if (barTap) {
     barTap.addEventListener("click", () => {
-      if (battlePhase === "timing") resolveTimingAttack();
+      if (battlePhase === "timing" && Date.now() - lastGamepadSelectTime >= 350) {
+        lastGamepadSelectTime = Date.now();
+        resolveTimingAttack();
+      }
     });
   }
 
@@ -1405,9 +1408,37 @@ function handleAction(el) {
   }
 }
 
+// コントローラー操作中フラグ（BrowseHereの仮想ポインタクリックによる誤爆を防ぐ）
+let gamepadActive = false;
+let lastGamepadSelectTime = 0;
+
 // 画面タップ／クリック時のイベント委譲
 document.addEventListener("click", (e) => {
   try {
+    // すでにコントローラーの決定ボタンで直前に処理済みなら二重発火を防ぐ
+    if (Date.now() - lastGamepadSelectTime < 350) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+
+    // BrowseHereの仮想ポインタモードでは、決定ボタン押下時にカーソル位置の要素へ click イベントが飛ぶ。
+    // コントローラー操作中はカーソル位置ではなく「現在フォーカス中(.focused)の要素」を決定する。
+    if (gamepadActive) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (battlePhase === "timing") {
+        resolveTimingAttack();
+        return;
+      }
+      const items = getFocusables();
+      const current = items[focusIndex];
+      if (current && current.dataset && current.dataset.action) {
+        handleAction(current);
+      }
+      return;
+    }
+
     const target = e.target.closest("[data-action]");
     if (target) {
       handleAction(target);
@@ -1415,13 +1446,19 @@ document.addEventListener("click", (e) => {
   } catch (err) {
     showError("Click: " + (err && err.message ? err.message : String(err)));
   }
-});
+}, true);
+
+// タッチ操作（スマホ画面の直接タップ）時はコントローラー優先モードを解除
+document.addEventListener("touchstart", () => {
+  gamepadActive = false;
+}, { passive: true });
 
 // 十字キー・決定・戻るの共通入力処理（キーボード・リモコン・ゲームパッド共通）
 function processInputCommand(cmd) {
   // タイミングゲージ動作中は決定入力で即座に攻撃判定を行う
   if (battlePhase === "timing") {
     if (cmd === "select") {
+      lastGamepadSelectTime = Date.now();
       resolveTimingAttack();
     }
     return;
@@ -1429,14 +1466,17 @@ function processInputCommand(cmd) {
 
   const items = getFocusables();
   if (cmd === "next") {
+    gamepadActive = true;
     updateFocus(focusIndex + 1);
   } else if (cmd === "prev") {
+    gamepadActive = true;
     updateFocus(focusIndex - 1);
   } else if (cmd === "right" || cmd === "down" || cmd === "left" || cmd === "up") {
     const dirMap = { right: "ArrowRight", down: "ArrowDown", left: "ArrowLeft", up: "ArrowUp" };
     const nextIdx = getDirectionalFocusIndex(items, focusIndex, dirMap[cmd]);
     updateFocus(nextIdx);
   } else if (cmd === "select") {
+    lastGamepadSelectTime = Date.now();
     const current = items[focusIndex] || document.activeElement;
     if (current && current.dataset && current.dataset.action) {
       handleAction(current);
@@ -1515,6 +1555,7 @@ function pollGamepads() {
       for (let i = 0; i < pads.length; i++) {
         const pad = pads[i];
         if (!pad) continue;
+        gamepadActive = true;
 
         const prevBtns = prevPadButtons.get(pad.index) || [];
         const curBtns = pad.buttons.map(b => Boolean(b && (b.pressed || b.value > 0.5)));
