@@ -1175,15 +1175,7 @@ function startTimingAttack(allyIdx) {
     </div>
   `;
 
-  const barTap = document.getElementById("timing-bar-tap");
-  if (barTap) {
-    barTap.addEventListener("click", () => {
-      if (battlePhase === "timing" && Date.now() - lastGamepadSelectTime >= 350) {
-        lastGamepadSelectTime = Date.now();
-        resolveTimingAttack();
-      }
-    });
-  }
+  // タイミングゲージの決定もグローバルのクリック／決定ハンドラで統一処理
 
   timingPos = 0;
   timingDir = 1;
@@ -1408,25 +1400,59 @@ function handleAction(el) {
   }
 }
 
-// コントローラー操作中フラグ（BrowseHereの仮想ポインタクリックによる誤爆を防ぐ）
-let gamepadActive = false;
+// コントローラー／キーボード操作中フラグ（BrowseHereの仮想ポインタによる誤クリックを完全にブロック）
+let gamepadActive = true;
 let lastGamepadSelectTime = 0;
+let lastMouseX = null;
+let lastMouseY = null;
+
+// 仮想ポインタが実際に大きく動いた場合のみポインタ操作とみなす（微小ブレは無視）
+document.addEventListener("mousemove", (e) => {
+  if (lastMouseX === null || lastMouseY === null) {
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    return;
+  }
+  const dist = Math.hypot(e.clientX - lastMouseX, e.clientY - lastMouseY);
+  lastMouseX = e.clientX;
+  lastMouseY = e.clientY;
+  // 画面上の仮想カーソルを明示的に移動させたときだけポインタ操作へ戻す
+  if (dist > 30) {
+    gamepadActive = false;
+  }
+}, true);
+
+// タッチ操作（スマホ画面の直接タップ）時はポインタ操作モードへ切り替え
+document.addEventListener("touchstart", () => {
+  gamepadActive = false;
+}, { passive: true, capture: true });
+
+// 仮想カーソル押下時の mousedown / pointerdown が別要素に反応するのを防ぐ
+["pointerdown", "mousedown"].forEach((evtName) => {
+  document.addEventListener(evtName, (e) => {
+    if (gamepadActive) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+});
 
 // 画面タップ／クリック時のイベント委譲
 document.addEventListener("click", (e) => {
   try {
-    // すでにコントローラーの決定ボタンで直前に処理済みなら二重発火を防ぐ
-    if (Date.now() - lastGamepadSelectTime < 350) {
+    // すでにコントローラーの決定ボタン（Gamepad API / keydown）で直前に処理済みなら二重発火を防ぐ
+    if (Date.now() - lastGamepadSelectTime < 400) {
       e.preventDefault();
       e.stopPropagation();
       return;
     }
 
-    // BrowseHereの仮想ポインタモードでは、決定ボタン押下時にカーソル位置の要素へ click イベントが飛ぶ。
-    // コントローラー操作中はカーソル位置ではなく「現在フォーカス中(.focused)の要素」を決定する。
+    // BrowseHereの仮想ポインタで決定ボタンを押すと、カーソル位置の要素へ click イベントが送られる。
+    // コントローラー操作中はカーソル位置を完全に無視し、「現在黄色く光っている(.focused)要素」を実行する！
     if (gamepadActive) {
       e.preventDefault();
       e.stopPropagation();
+      lastGamepadSelectTime = Date.now();
       if (battlePhase === "timing") {
         resolveTimingAttack();
         return;
@@ -1447,11 +1473,6 @@ document.addEventListener("click", (e) => {
     showError("Click: " + (err && err.message ? err.message : String(err)));
   }
 }, true);
-
-// タッチ操作（スマホ画面の直接タップ）時はコントローラー優先モードを解除
-document.addEventListener("touchstart", () => {
-  gamepadActive = false;
-}, { passive: true });
 
 // 十字キー・決定・戻るの共通入力処理（キーボード・リモコン・ゲームパッド共通）
 function processInputCommand(cmd) {
@@ -1491,6 +1512,7 @@ function processInputCommand(cmd) {
 // TVリモコン・キーボード・Androidゲームパッドのキーイベント操作
 document.addEventListener("keydown", (e) => {
   try {
+    gamepadActive = true;
     const key = e.key || e.code;
     const code = e.keyCode || e.which;
     const isUp = key === "ArrowUp" || key === "Up" || code === 38 || code === 19;
