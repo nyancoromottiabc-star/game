@@ -377,6 +377,25 @@
     border-color: #ef4444;
   }
 
+  .poke-slot.resting {
+    opacity: 0.72;
+    border-color: #94a3b8;
+  }
+
+  .rest-badge {
+    position: absolute;
+    top: -6px;
+    right: 6px;
+    background: #475569;
+    color: #fef08a;
+    border: 2px solid #cbd5e1;
+    border-radius: 999px;
+    font-size: clamp(8px, 1.3vh, 12px);
+    font-weight: 900;
+    padding: 1px 6px;
+    white-space: nowrap;
+  }
+
   .slot-sprite {
     width: clamp(42px, 8.5vh, 78px);
     height: clamp(42px, 8.5vh, 78px);
@@ -859,6 +878,7 @@ let activeAllyIdx = 0;
 let activeEnemyIdx = 0;
 let currentTurn = 1;
 const MAX_TURNS = 5;
+let lastAttackerIdx = -1; // 直前のターンに攻撃した味方インデックス（次のターンおやすみ）
 
 let battlePhase = "command"; // "command" | "roulette" | "animating"
 let rouletteAngle = 0;
@@ -1056,6 +1076,7 @@ function startBattle() {
   activeAllyIdx = 0;
   activeEnemyIdx = 0;
   currentTurn = 1;
+  lastAttackerIdx = -1;
   pendingCatchEnemyIdx = -1;
 
   showScreen("screen-battle");
@@ -1107,10 +1128,12 @@ function renderBattleUI() {
       const pct = Math.max(0, Math.min(100, (st.hp / st.maxHp) * 100));
       const barColor = pct <= 25 ? "#ef4444" : (pct <= 50 ? "#f59e0b" : "linear-gradient(90deg, #22c55e, #84cc16)");
       const isActive = idx === activeAllyIdx && st.hp > 0;
+      const isResting = idx === lastAttackerIdx && st.hp > 0;
       const div = document.createElement("div");
-      div.className = `poke-slot ${st.hp <= 0 ? "fainted" : ""} ${isActive ? "active-target" : ""}`;
+      div.className = `poke-slot ${st.hp <= 0 ? "fainted" : ""} ${isActive ? "active-target" : ""} ${isResting ? "resting" : ""}`;
       div.id = `ally-slot-${idx}`;
       div.innerHTML = `
+        ${isResting ? '<div class="rest-badge">おやすみ</div>' : ''}
         <div class="slot-sprite">${renderPokeVisual(p)}</div>
         <div class="slot-info">
           <div class="slot-name-row">
@@ -1137,10 +1160,18 @@ function showCommandMenu(msg) {
   if (msgEl) msgEl.textContent = msg;
   if (!ctrlEl) return;
 
+  // 他に攻撃できる生存味方がいる場合は、直前に攻撃した味方をおやすみ（選択不可）にする
+  const canPickOther = allyStates.some((st, i) => st.hp > 0 && i !== lastAttackerIdx);
+
   const buttonsHtml = allyStates.map((st, idx) => {
-    const dis = st.hp <= 0 ? "disabled" : "";
-    const act = st.hp > 0 ? `data-action="attack-${idx}"` : "";
-    return `<div class="cmd-btn focusable ${dis}" ${act}>${st.poke.name}（速${st.poke.speed}）</div>`;
+    const isResting = canPickOther && idx === lastAttackerIdx && st.hp > 0;
+    const isDisabled = st.hp <= 0 || isResting;
+    const dis = isDisabled ? "disabled" : "";
+    const act = isDisabled ? "" : `data-action="attack-${idx}"`;
+    const label = isResting
+      ? `${st.poke.name}（おやすみ）`
+      : `${st.poke.name}（速${st.poke.speed}）`;
+    return `<div class="cmd-btn focusable ${dis}" ${act}>${label}</div>`;
   }).join("");
 
   ctrlEl.innerHTML = `<div class="action-row">${buttonsHtml}</div>`;
@@ -1167,6 +1198,9 @@ function showBattleEndMenu(msg) {
 // ルーレット開始
 function startRoulette(allyIdx) {
   if (!allyStates[allyIdx] || allyStates[allyIdx].hp <= 0) return;
+  // 直前に攻撃した味方は、他に動ける味方がいるときは選べない
+  const canPickOther = allyStates.some((st, i) => st.hp > 0 && i !== lastAttackerIdx);
+  if (canPickOther && allyIdx === lastAttackerIdx) return;
   activeAllyIdx = allyIdx;
   if (!enemyStates[activeEnemyIdx] || enemyStates[activeEnemyIdx].hp <= 0) {
     activeEnemyIdx = enemyStates.findIndex(e => e.hp > 0);
@@ -1277,6 +1311,7 @@ function executeSingleAttack(side, seg, done) {
   const msgEl = document.getElementById("battle-msg");
 
   if (side === "ally") {
+    lastAttackerIdx = activeAllyIdx; // 攻撃した味方を次のターンおやすみに記録
     const mult = getTypeMultiplier(allySt.poke.type, enemySt.poke.type);
     const dmg = Math.max(10, Math.round(allySt.poke.atk * mult * seg.mult));
     enemySt.hp = Math.max(0, enemySt.hp - dmg);
@@ -1332,10 +1367,12 @@ function finishTurn() {
     return;
   }
   currentTurn += 1;
-  // 次の生存味方・相手にフォーカスを寄せる
-  if (allyStates[activeAllyIdx].hp <= 0) {
-    const nextA = allyStates.findIndex(a => a.hp > 0);
+  // 次の生存味方・相手にフォーカスを寄せる（おやすみ中の味方も避ける）
+  if (allyStates[activeAllyIdx].hp <= 0 || activeAllyIdx === lastAttackerIdx) {
+    const nextA = allyStates.findIndex((a, i) => a.hp > 0 && i !== lastAttackerIdx);
+    const fallbackA = allyStates.findIndex(a => a.hp > 0);
     if (nextA >= 0) activeAllyIdx = nextA;
+    else if (fallbackA >= 0) activeAllyIdx = fallbackA;
   }
   if (enemyStates[activeEnemyIdx].hp <= 0) {
     const nextE = enemyStates.findIndex(e => e.hp > 0);
