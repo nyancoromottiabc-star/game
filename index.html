@@ -731,7 +731,10 @@
   <div id="screen-select" class="screen">
     <div class="header-bar">
       <div class="header-title">いっしょに たたかう 3たいを えらぼう！</div>
-      <div class="header-hint" id="select-count">えらんだかず：0 / 3</div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="header-hint" id="select-count">えらんだかず：0 / 3</div>
+        <div class="cmd-btn focusable" id="btn-start-battle-top" style="background:#10b981; min-width:auto; padding:6px 14px; font-size:clamp(12px,1.9vh,20px);" data-action="start-battle">バトル かいし！</div>
+      </div>
     </div>
     <div class="pick-grid" id="select-grid"></div>
     <div class="select-footer" style="display:flex; justify-content:space-between; align-items:center; gap:2vw; flex-shrink:0; padding-top:4px;">
@@ -1481,14 +1484,15 @@ function handleAction(el) {
       selectedAllies.push(id);
     }
     updateSelectCount();
-    const startBtn = document.getElementById("btn-start-battle");
-    if (startBtn) {
+    const startBtns = [document.getElementById("btn-start-battle"), document.getElementById("btn-start-battle-top")];
+    startBtns.forEach(startBtn => {
+      if (!startBtn) return;
       if (selectedAllies.length === 3) {
         startBtn.style.boxShadow = "0 0 0 4px #22c55e, 0 0 20px rgba(34,197,94,0.8)";
       } else {
         startBtn.style.boxShadow = "";
       }
-    }
+    });
   }
   else if (action === "start-battle") startBattle();
   else if (action === "attack-0") startRoulette(0);
@@ -1605,6 +1609,8 @@ function pollGamepads() {
 }
 window.requestAnimationFrame(pollGamepads);
 
+window.__GAME_BUILD__ = 'v7-top-start-btn';
+console.log('Frenda Mini build:', window.__GAME_BUILD__);
 renderTreasureBar("title-treasure-wrap");
 updateFocus(0);
 </script>
