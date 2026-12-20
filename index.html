@@ -67,9 +67,11 @@
     display: none;
     width: 100%;
     height: 100%;
+    min-height: 0;
     flex-direction: column;
     justify-content: space-between;
     gap: 1vh;
+    overflow: hidden;
   }
 
   .screen.active {
@@ -209,8 +211,12 @@
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0.8vw;
-    margin: auto 0;
     width: 100%;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+    padding: 4px 4px 10px;
   }
 
   .pick-card {
@@ -375,25 +381,6 @@
     opacity: 0.38;
     filter: grayscale(0.9);
     border-color: #ef4444;
-  }
-
-  .poke-slot.resting {
-    opacity: 0.72;
-    border-color: #94a3b8;
-  }
-
-  .rest-badge {
-    position: absolute;
-    top: -6px;
-    right: 6px;
-    background: #475569;
-    color: #fef08a;
-    border: 2px solid #cbd5e1;
-    border-radius: 999px;
-    font-size: clamp(8px, 1.3vh, 12px);
-    font-weight: 900;
-    padding: 1px 6px;
-    white-space: nowrap;
   }
 
   .slot-sprite {
@@ -747,7 +734,7 @@
       <div class="header-hint" id="select-count">えらんだかず：0 / 3</div>
     </div>
     <div class="pick-grid" id="select-grid"></div>
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:2vw;">
+    <div class="select-footer" style="display:flex; justify-content:space-between; align-items:center; gap:2vw; flex-shrink:0; padding-top:4px;">
       <div class="cmd-btn focusable" style="max-width:22vw; background:#475569;" data-action="back-title">もどる</div>
       <div class="big-btn focusable" id="btn-start-battle" data-action="start-battle">バトル かいし！</div>
     </div>
@@ -876,9 +863,9 @@ let allyStates = [];
 let enemyStates = [];
 let activeAllyIdx = 0;
 let activeEnemyIdx = 0;
+let lastAttackedAllyIdx = -1; // 前ターンに攻撃した味方（次のターンは連続攻撃不可）
 let currentTurn = 1;
 const MAX_TURNS = 5;
-let lastAttackerIdx = -1; // 直前のターンに攻撃した味方インデックス（次のターンおやすみ）
 
 let battlePhase = "command"; // "command" | "roulette" | "animating"
 let rouletteAngle = 0;
@@ -940,6 +927,7 @@ function updateFocus(newIdx) {
   current.classList.add("focused");
   syncFocusableTabIndexes(items);
   try { current.focus({ preventScroll: true }); } catch (_) {}
+  try { current.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (_) {}
 }
 
 function showScreen(screenId) {
@@ -1075,8 +1063,8 @@ function startBattle() {
 
   activeAllyIdx = 0;
   activeEnemyIdx = 0;
+  lastAttackedAllyIdx = -1;
   currentTurn = 1;
-  lastAttackerIdx = -1;
   pendingCatchEnemyIdx = -1;
 
   showScreen("screen-battle");
@@ -1128,12 +1116,10 @@ function renderBattleUI() {
       const pct = Math.max(0, Math.min(100, (st.hp / st.maxHp) * 100));
       const barColor = pct <= 25 ? "#ef4444" : (pct <= 50 ? "#f59e0b" : "linear-gradient(90deg, #22c55e, #84cc16)");
       const isActive = idx === activeAllyIdx && st.hp > 0;
-      const isResting = idx === lastAttackerIdx && st.hp > 0;
       const div = document.createElement("div");
-      div.className = `poke-slot ${st.hp <= 0 ? "fainted" : ""} ${isActive ? "active-target" : ""} ${isResting ? "resting" : ""}`;
+      div.className = `poke-slot ${st.hp <= 0 ? "fainted" : ""} ${isActive ? "active-target" : ""}`;
       div.id = `ally-slot-${idx}`;
       div.innerHTML = `
-        ${isResting ? '<div class="rest-badge">おやすみ</div>' : ''}
         <div class="slot-sprite">${renderPokeVisual(p)}</div>
         <div class="slot-info">
           <div class="slot-name-row">
@@ -1160,18 +1146,14 @@ function showCommandMenu(msg) {
   if (msgEl) msgEl.textContent = msg;
   if (!ctrlEl) return;
 
-  // 他に攻撃できる生存味方がいる場合は、直前に攻撃した味方をおやすみ（選択不可）にする
-  const canPickOther = allyStates.some((st, i) => st.hp > 0 && i !== lastAttackerIdx);
-
+  const aliveCount = allyStates.filter(st => st.hp > 0).length;
   const buttonsHtml = allyStates.map((st, idx) => {
-    const isResting = canPickOther && idx === lastAttackerIdx && st.hp > 0;
-    const isDisabled = st.hp <= 0 || isResting;
+    const isCooldown = (idx === lastAttackedAllyIdx) && aliveCount > 1;
+    const isDisabled = st.hp <= 0 || isCooldown;
     const dis = isDisabled ? "disabled" : "";
     const act = isDisabled ? "" : `data-action="attack-${idx}"`;
-    const label = isResting
-      ? `${st.poke.name}（おやすみ）`
-      : `${st.poke.name}（速${st.poke.speed}）`;
-    return `<div class="cmd-btn focusable ${dis}" ${act}>${label}</div>`;
+    const suffix = st.hp <= 0 ? "（ひんし）" : (isCooldown ? "（おやすみ）" : `（速${st.poke.speed}）`);
+    return `<div class="cmd-btn focusable ${dis}" ${act}>${st.poke.name}${suffix}</div>`;
   }).join("");
 
   ctrlEl.innerHTML = `<div class="action-row">${buttonsHtml}</div>`;
@@ -1197,10 +1179,9 @@ function showBattleEndMenu(msg) {
 
 // ルーレット開始
 function startRoulette(allyIdx) {
+  const aliveCount = allyStates.filter(st => st.hp > 0).length;
   if (!allyStates[allyIdx] || allyStates[allyIdx].hp <= 0) return;
-  // 直前に攻撃した味方は、他に動ける味方がいるときは選べない
-  const canPickOther = allyStates.some((st, i) => st.hp > 0 && i !== lastAttackerIdx);
-  if (canPickOther && allyIdx === lastAttackerIdx) return;
+  if (allyIdx === lastAttackedAllyIdx && aliveCount > 1) return;
   activeAllyIdx = allyIdx;
   if (!enemyStates[activeEnemyIdx] || enemyStates[activeEnemyIdx].hp <= 0) {
     activeEnemyIdx = enemyStates.findIndex(e => e.hp > 0);
@@ -1252,6 +1233,7 @@ function startRoulette(allyIdx) {
 function stopRouletteAndExecuteTurn() {
   clearInterval(rouletteTimer);
   battlePhase = "animating";
+  lastAttackedAllyIdx = activeAllyIdx;
 
   const allySt = allyStates[activeAllyIdx];
   const enemySt = enemyStates[activeEnemyIdx];
@@ -1311,7 +1293,6 @@ function executeSingleAttack(side, seg, done) {
   const msgEl = document.getElementById("battle-msg");
 
   if (side === "ally") {
-    lastAttackerIdx = activeAllyIdx; // 攻撃した味方を次のターンおやすみに記録
     const mult = getTypeMultiplier(allySt.poke.type, enemySt.poke.type);
     const dmg = Math.max(10, Math.round(allySt.poke.atk * mult * seg.mult));
     enemySt.hp = Math.max(0, enemySt.hp - dmg);
@@ -1367,12 +1348,13 @@ function finishTurn() {
     return;
   }
   currentTurn += 1;
-  // 次の生存味方・相手にフォーカスを寄せる（おやすみ中の味方も避ける）
-  if (allyStates[activeAllyIdx].hp <= 0 || activeAllyIdx === lastAttackerIdx) {
-    const nextA = allyStates.findIndex((a, i) => a.hp > 0 && i !== lastAttackerIdx);
+  // 次の生存（できればおやすみ以外）の味方・相手にフォーカスを寄せる
+  const nextA = allyStates.findIndex((a, i) => a.hp > 0 && i !== lastAttackedAllyIdx);
+  if (nextA >= 0) {
+    activeAllyIdx = nextA;
+  } else if (allyStates[activeAllyIdx].hp <= 0) {
     const fallbackA = allyStates.findIndex(a => a.hp > 0);
-    if (nextA >= 0) activeAllyIdx = nextA;
-    else if (fallbackA >= 0) activeAllyIdx = fallbackA;
+    if (fallbackA >= 0) activeAllyIdx = fallbackA;
   }
   if (enemyStates[activeEnemyIdx].hp <= 0) {
     const nextE = enemyStates.findIndex(e => e.hp > 0);
@@ -1475,6 +1457,8 @@ function continueBattleAfterGet() {
   currentTurn += 1;
   const nextEnemy = enemyStates.findIndex(e => e.hp > 0);
   if (nextEnemy >= 0) activeEnemyIdx = nextEnemy;
+  const nextA = allyStates.findIndex((a, i) => a.hp > 0 && i !== lastAttackedAllyIdx);
+  if (nextA >= 0) activeAllyIdx = nextA;
   showScreen("screen-battle");
   renderBattleUI();
   showCommandMenu(`つぎの あいては ${enemyStates[activeEnemyIdx].poke.name}！ ターン ${currentTurn} / ${MAX_TURNS}`);
@@ -1497,6 +1481,14 @@ function handleAction(el) {
       selectedAllies.push(id);
     }
     updateSelectCount();
+    const startBtn = document.getElementById("btn-start-battle");
+    if (startBtn) {
+      if (selectedAllies.length === 3) {
+        startBtn.style.boxShadow = "0 0 0 4px #22c55e, 0 0 20px rgba(34,197,94,0.8)";
+      } else {
+        startBtn.style.boxShadow = "";
+      }
+    }
   }
   else if (action === "start-battle") startBattle();
   else if (action === "attack-0") startRoulette(0);
